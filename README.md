@@ -1,0 +1,93 @@
+# TicketFlow — Bus ticketing + operator SaaS
+
+A Next.js App Router / TypeScript starter tailored for a Bangladesh intercity bus-ticketing business. It includes a passenger-facing booking experience, role-aware dashboard shell, Prisma data model, Neon PostgreSQL, Auth.js, Next.js server caching and Brevo transactional email.
+
+## Included roles
+
+- `PASSENGER`: search trips, reserve seats, view own tickets.
+- `SELLER`: create/manage ticket sales and passenger bookings (add scoped seller APIs).
+- `OPERATOR`: manage fleet, schedules, seat inventory and operator analytics.
+- `ADMIN`: manage users, operators, routes, commissions and platform reports.
+
+The dashboard currently shows authenticated account metrics and role labels. Enforce each role at every server action/API endpoint before enabling operator/admin mutations.
+
+## Setup
+
+1. Install Node.js 20.9+.
+2. Extract this ZIP and open the project folder.
+3. Copy `.env.example` to `.env` and fill the credentials.
+4. Install packages: `npm install`.
+5. Generate Prisma client: `npm run db:generate`.
+6. Create tables: `npm run db:migrate`.
+7. Optional fictional demo schedules: `npm run db:seed` (loads 30 records from `prisma/data/demo-bus-trips.json` into the configured PostgreSQL database).
+8. Start Next.js: `npm run dev`.
+
+Open `http://localhost:3000`.
+
+## Required external setup
+
+### Neon PostgreSQL
+Create a Neon project and use its pooled connection string for `DATABASE_URL`; keep `sslmode=require`. Prisma defaults to a pool of 10 connections and a 20-second pool wait. Set `PRISMA_CONNECTION_LIMIT` or `PRISMA_POOL_TIMEOUT` to tune these values for your database plan; existing connection-string parameters are preserved unless the matching environment variable is set.
+
+### Auth.js Google OAuth
+Create OAuth credentials in Google Cloud Console. Add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI (and the matching production callback URL when deployed). Set `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and generate `AUTH_SECRET`. The login page supports email/password registration and sign-in as well as Google OAuth; sessions use JWTs.
+
+### Passenger dashboard and profile images
+Authenticated users are sent to a protected passenger dashboard with account-scoped booking history, payment history, profile settings, and recent booking activity. Apply the profile-address and payment migrations locally with `npm run db:migrate` or to a hosted database with `npx prisma migrate deploy` before using these features. To enable profile-photo uploads, create an ImgBB API key and set the server-only `IMGBB_API_KEY` environment variable; uploads accept JPG, PNG, and WebP files up to 5 MB.
+
+### Firebase
+Create a Firebase web app and enable Google provider under Authentication. Add the `NEXT_PUBLIC_FIREBASE_*` values. Firebase client initialization is included; the current login uses Auth.js Google provider directly. If Firebase must be the identity broker, verify Firebase ID tokens server-side before creating your own session; do not trust client-supplied user IDs.
+
+### Next.js caching
+Trip search uses Next.js `unstable_cache` with a 60-second revalidation period and a `trips` cache tag. HTTP responses also use a 60-second shared-cache lifetime.
+
+### Fictional demo schedules
+The JSON dataset contains fictional operators and trips for testing Find Tickets filters. Running `npm run db:seed` uses dates relative to the current day and updates the same sample schedules on repeat runs. These are sample records, not real services or bookable tickets.
+
+### Brevo
+Verify your sender/domain in Brevo, create an API key and set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optional `BREVO_SENDER_NAME`. Booking confirmation email is sent after a successful booking. For production, enqueue email delivery with retries/outbox rather than relying on an in-request send.
+
+### Stripe Checkout
+Ticket purchases use Stripe-hosted Checkout. Set these server-side environment variables (never prefix secret keys with `NEXT_PUBLIC_`):
+
+- `STRIPE_SECRET_KEY`: Stripe test key for development, live key only after launch readiness.
+- `STRIPE_WEBHOOK_SECRET`: signing secret for the webhook endpoint `/api/payments/webhook`.
+- `APP_BASE_URL`: public HTTPS origin in production (for example `https://tickets.example.com`); defaults to `http://localhost:3000` for local development.
+- `STRIPE_CURRENCY`: optional three-letter currency code, defaults to `bdt`. Trip fares must be entered in this currency; the configured Stripe account must support it for settlement/presentment.
+
+For local testing, use Stripe test mode and forward events to `http://localhost:3000/api/payments/webhook` with the Stripe CLI; configure the generated `whsec_...` value as `STRIPE_WEBHOOK_SECRET`. Enable `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` events. Use Stripe test card details only.
+
+Stripe account availability is country-specific; Bangladesh is not currently listed as a supported country for opening a Stripe account. You need an eligible Stripe account and must confirm your account supports the selected currency before using Checkout. No Stripe keys are included in this repository. A booking is confirmed only after Stripe verifies the payment; card details are handled by Stripe and are not stored here.
+
+## Important production work before accepting real payments
+
+This is a runnable foundation, not a fully audited commercial ticketing system. Before going live:
+
+- Complete payment operations such as refunds, reconciliation, monitoring and dispute handling. Do not mark paid until Stripe confirms payment.
+- Replace demo inventory with operator-managed trips and real seat maps.
+- Add atomic seat holds with expiry. The current transaction checks existing reservations, but production concurrency should use a dedicated seat-inventory/unique-seat model and robust retry handling.
+- Add password reset, phone verification, passenger booking history, PDF/QR ticket, cancellation/refund rules and boarding pass.
+- Add role/tenant-scoped authorization to every API and dashboard action. Never allow a client to set its own role.
+- Add rate limiting, audit logs, CSRF/origin protections, monitoring, backups and privacy/retention policy.
+- Add background jobs for Brevo retries and booking expiry.
+- Configure deployment environment variables and database migrations in CI/CD.
+
+## Technology notes
+
+- Next.js App Router provides routing and metadata. `react-helmet-async` is intentionally omitted because it is designed for client-side React routing and conflicts with the Next.js metadata approach.
+- `@tanstack/react-query` is installed and wired globally; server components are used for initial dashboard data.
+- `shadcn/ui` is a component-generation workflow, not a runtime package. The starter uses Tailwind + DaisyUI classes. Run the shadcn CLI and add selected components if you want shadcn primitives.
+- Material UI is installed for optional specialist widgets. Avoid mixing MUI and DaisyUI styling on the same component.
+- Firebase SDK is initialized; Auth.js Google OAuth is the active login route in this starter.
+- The Find Tickets page reads scheduled trips, routes and operators from PostgreSQL through `/api/trips`. It supports date, operator, bus type, availability and fare filters; publish trip records in the database to make them searchable.
+
+## Useful commands
+
+```bash
+npm run dev
+npm run typecheck
+npm run db:generate
+npm run db:migrate
+npm run db:seed
+npm run build
+```
