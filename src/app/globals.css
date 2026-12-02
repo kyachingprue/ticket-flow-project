@@ -1,0 +1,144 @@
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: light --default, dark --prefersdark;
+}
+html { scroll-behavior: smooth; }
+body { min-height: 100vh; background: var(--color-base-100); }
+
+.nav-ticket-button {
+  --nav-ticket-surface: #f8fafc;
+  --nav-ticket-wave: linear-gradient(110deg, #2563eb, #0f766e, #b45309);
+  position: relative;
+  isolation: isolate;
+  border: 2px solid transparent;
+  background: linear-gradient(110deg, #3b82f6, #14b8a6, #f59e0b, #3b82f6);
+  background-size: 240% 240%;
+  background-position: 0% 50%;
+  color: #0f172a;
+  box-shadow: 0 4px 14px rgb(37 99 235 / 14%);
+  animation: nav-ticket-gradient-flow 5s ease-in-out infinite;
+  transition: color 250ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.nav-ticket-button__inner {
+  position: absolute;
+  z-index: 0;
+  inset: 2px;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--nav-ticket-surface);
+  pointer-events: none;
+}
+
+.nav-ticket-button__blobs {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.nav-ticket-button__blob {
+  position: absolute;
+  top: 0;
+  width: 40%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--nav-ticket-wave);
+  transform: translate3d(0, 150%, 0) scale(1.4);
+  transition: transform 450ms ease;
+}
+
+.nav-ticket-button__blob:nth-child(1) {
+  left: -7%;
+  transition-delay: 0ms;
+}
+
+.nav-ticket-button__blob:nth-child(2) {
+  left: 15%;
+  transition-delay: 70ms;
+}
+
+.nav-ticket-button__blob:nth-child(3) {
+  left: 37%;
+  transition-delay: 140ms;
+}
+
+.nav-ticket-button__blob:nth-child(4) {
+  left: 59%;
+  transition-delay: 210ms;
+}
+
+.nav-ticket-button__content {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: color 250ms ease;
+}
+
+.nav-ticket-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 20px rgb(37 99 235 / 24%);
+}
+
+.nav-ticket-button:hover,
+.nav-ticket-button:focus-visible {
+  color: #fff;
+}
+
+.nav-ticket-button:hover .nav-ticket-button__blob,
+.nav-ticket-button:focus-visible .nav-ticket-button__blob {
+  transform: translate3d(0, 0, 0) scale(1.4);
+}
+
+.nav-ticket-button:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 3px;
+}
+
+.nav-ticket-button[aria-current="page"] {
+  box-shadow: 0 0 0 2px rgb(59 130 246 / 28%), 0 6px 18px rgb(37 99 235 / 24%);
+}
+
+:root[data-theme="dark"] .nav-ticket-button {
+  --nav-ticket-surface: #0f172a;
+  --nav-ticket-wave: linear-gradient(110deg, #3b82f6, #0f766e, #b45309);
+  background: linear-gradient(110deg, #60a5fa, #2dd4bf, #fbbf24, #60a5fa);
+  background-size: 240% 240%;
+  background-position: 0% 50%;
+  color: #f8fafc;
+  box-shadow: 0 4px 16px rgb(45 212 191 / 15%);
+}
+
+:root[data-theme="dark"] .nav-ticket-button:hover {
+  box-shadow: 0 7px 22px rgb(45 212 191 / 28%);
+}
+
+:root[data-theme="dark"] .nav-ticket-button:focus-visible {
+  outline-color: #5eead4;
+}
+
+:root[data-theme="dark"] .nav-ticket-button[aria-current="page"] {
+  box-shadow: 0 0 0 2px rgb(45 212 191 / 32%), 0 6px 20px rgb(45 212 191 / 26%);
+}
+
+@keyframes nav-ticket-gradient-flow {
+  50% { background-position: 0 0, 100% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-ticket-button {
+    animation: none;
+    transition: none;
+  }
+
+  .nav-ticket-button__blob,
+  .nav-ticket-button__content {
+    transition: none;
+  }
+
+  .nav-ticket-button:hover {
+    transform: none;
+  }
+}

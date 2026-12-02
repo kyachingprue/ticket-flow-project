@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  PASSENGER
+  SELLER
+  OPERATOR
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  REFUNDED
+}
+
+enum TripStatus {
+  SCHEDULED
+  BOARDING
+  DEPARTED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  EXPIRED
+  REFUNDED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  address       String?
+  passwordHash  String?
+  phone         String?
+  role          Role      @default(PASSENGER)
+  accounts      Account[]
+  sessions      Session[]
+  bookings      Booking[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Operator {
+  id           String   @id @default(cuid())
+  companyName  String
+  slug         String   @unique
+  logo         String?
+  supportPhone String?
+  trips        Trip[]
+  createdAt    DateTime @default(now())
+}
+
+model Route {
+  id          String   @id @default(cuid())
+  origin      String
+  destination String
+  distanceKm  Int?
+  trips       Trip[]
+  createdAt   DateTime @default(now())
+
+  @@index([origin, destination])
+}
+
+model Trip {
+  id          String     @id @default(cuid())
+  operatorId  String
+  routeId     String
+  busName     String
+  busType     String     @default("AC")
+  departureAt DateTime
+  arrivalAt   DateTime
+  fare        Int
+  totalSeats  Int        @default(40)
+  status      TripStatus @default(SCHEDULED)
+  operator    Operator   @relation(fields: [operatorId], references: [id])
+  route       Route      @relation(fields: [routeId], references: [id])
+  bookings    Booking[]
+  createdAt   DateTime   @default(now())
+
+  @@index([departureAt, status])
+}
+
+model Booking {
+  id             String        @id @default(cuid())
+  bookingCode    String        @unique
+  userId         String
+  tripId         String
+  seatNumbers    String[]
+  passengerName  String
+  passengerEmail String
+  passengerPhone String
+  totalAmount    Int
+  status         BookingStatus @default(PENDING)
+  confirmedAt    DateTime?
+  expiresAt      DateTime?
+  user           User          @relation(fields: [userId], references: [id])
+  trip           Trip          @relation(fields: [tripId], references: [id])
+  payment        Payment?
+  createdAt      DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([tripId, status])
+  @@index([expiresAt])
+}
+
+model Payment {
+  id                    String        @id @default(cuid())
+  bookingId             String        @unique
+  amount                Int
+  currency              String        @default("bdt")
+  provider              String        @default("stripe")
+  status                PaymentStatus @default(PENDING)
+  checkoutSessionId     String?       @unique
+  checkoutUrl           String?
+  paymentIntentId       String?       @unique
+  expiresAt             DateTime?
+  paidAt                DateTime?
+  booking               Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@index([status, createdAt])
+}

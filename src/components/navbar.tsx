@@ -1,0 +1,316 @@
+"use client";
+
+import Link from "next/link";
+import { signOut, useSession } from "next-auth/react";
+import type { Session } from "next-auth";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  Bell,
+  BusFront,
+  LayoutDashboard,
+  Menu,
+  Search,
+  Ticket,
+  UserRound,
+  X
+} from "lucide-react";
+import { ThemeToggle } from "./theme-toggle";
+import Image from "next/image";
+
+const primaryLinks = [
+  { href: "/", label: "Home" },
+  { href: "/about", label: "About" },
+  { href: "/services", label: "Services" }
+];
+
+function initials(user: NonNullable<Session["user"]>) {
+  const name = user.name?.trim() || user.email?.split("@")[0] || "";
+  return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "U";
+}
+
+function ProfileAvatar({ user }: { user: NonNullable<Session["user"]> }) {
+  return (
+    <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary/10 font-bold text-primary">
+      {user.image
+        ? <Image src={user.image} alt={user.name ?? "Profile"} width={40} height={40} className="h-full w-full object-cover" />
+        : <span>{initials(user)}</span>}
+    </span>
+  );
+}
+
+function TicketButtonDecoration() {
+  return (
+    <span className="nav-ticket-button__inner" aria-hidden="true">
+      <span className="nav-ticket-button__blobs">
+        <span className="nav-ticket-button__blob" />
+        <span className="nav-ticket-button__blob" />
+        <span className="nav-ticket-button__blob" />
+        <span className="nav-ticket-button__blob" />
+      </span>
+    </span>
+  );
+}
+
+function AccountMenu({ user }: { user: NonNullable<Session["user"]> }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        className="btn btn-ghost btn-circle avatar"
+        aria-label="Open account menu"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <ProfileAvatar user={user} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-70 mt-2 w-60 rounded-2xl border border-base-300 bg-base-100 p-2 shadow-xl">
+          <div className="border-b border-base-300 px-3 py-3">
+            <p className="truncate font-bold">{user.name ?? "Your account"}</p>
+            {user.email && <p className="truncate text-xs text-base-content/55">{user.email}</p>}
+          </div>
+          <Link href="/dashboard" onClick={() => setOpen(false)} className="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium hover:bg-base-200">
+            <LayoutDashboard size={17} /> Dashboard
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              void signOut({ redirectTo: "/" });
+            }}
+            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-error hover:bg-error/10"
+          >
+            <UserRound size={17} /> Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NotificationButton() {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        className="btn btn-ghost btn-circle"
+        aria-label="Notifications"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Bell size={19} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-70 mt-2 w-72 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-xl">
+          <h2 className="font-bold">Notifications</h2>
+          <p className="mt-2 text-sm leading-6 text-base-content/60">You’re all caught up. New booking updates will appear here.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NavigationLinks({
+  onNavigate,
+  mobile = false,
+  authenticated
+}: {
+  onNavigate?: () => void;
+  mobile?: boolean;
+  authenticated: boolean;
+}) {
+  const pathname = usePathname();
+  const links = [
+    ...primaryLinks,
+    authenticated ? { href: "/dashboard", label: "Dashboard" } : { href: "/contact", label: "Contact" }
+  ];
+
+  return (
+    <nav aria-label="Main navigation" className={mobile ? "grid gap-1" : "hidden items-center justify-center gap-1 md:flex md:gap-2 lg:gap-6"}>
+      {links.map(({ href, label }) => {
+        const active = pathname === href || (href === "/dashboard" && pathname?.startsWith("/dashboard/"));
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={mobile
+              ? `flex items-center rounded-md px-4 py-3 text-base font-semibold transition-colors ${active ? "bg-primary/10 text-primary" : "hover:bg-base-200 hover:text-primary"}`
+              : `whitespace-nowrap rounded-md px-1 py-2 text-sm font-semibold transition-colors md:px-1.5 lg:px-2.5 ${active ? "bg-primary/10 text-primary" : "hover:bg-base-200 hover:text-primary"}`}
+          >
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function Navbar() {
+  const { data: session, status } = useSession();
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const user = session?.user;
+  const ticketsHref = status === "authenticated" && user
+    ? "/dashboard/tickets"
+    : "/login?callbackUrl=%2Fdashboard%2Ftickets";
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [menuOpen]);
+
+  function closeMenu() {
+    setMenuOpen(false);
+  }
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur-xl">
+      <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[1fr_auto] items-center gap-3 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] md:gap-2 lg:px-10">
+        <Link href="/" className="flex w-fit items-center gap-2 text-xl font-black tracking-tight">
+          <span className="rounded-xl bg-primary p-2 text-primary-content"><BusFront size={21} /></span>
+          Ticket<span className="text-primary">Flow</span>
+        </Link>
+
+        <NavigationLinks authenticated={status === "authenticated" && Boolean(user)} />
+
+        <div className="hidden items-center justify-self-end gap-0 md:flex lg:gap-2">
+          <ThemeToggle />
+          {status === "authenticated" && user ? (
+            <>
+              <NotificationButton />
+              <AccountMenu user={user} />
+            </>
+          ) : status === "loading" ? (
+            <span className="loading loading-spinner loading-sm mx-3 text-primary" aria-label="Loading account" />
+          ) : (
+            <Link href="/login" className="btn btn-ghost btn-sm">Sign in</Link>
+          )}
+          <Link
+            href={ticketsHref}
+            aria-label="Find tickets"
+            aria-current={pathname === "/dashboard/tickets" ? "page" : undefined}
+            className="btn btn-sm nav-ticket-button gap-2 px-2 lg:px-3"
+          >
+            <TicketButtonDecoration />
+            <span className="nav-ticket-button__content"><Ticket size={16} /><span className="hidden lg:inline">Find tickets</span></span>
+          </Link>
+        </div>
+
+        <div className="flex items-center justify-self-end gap-1 md:hidden">
+          <ThemeToggle />
+          {status === "authenticated" && user && (
+            <Link href="/dashboard/profile" className="btn btn-ghost btn-circle p-0" aria-label="Open profile">
+              <ProfileAvatar user={user} />
+            </Link>
+          )}
+          <Link
+            href={ticketsHref}
+            className="btn btn-circle nav-ticket-button"
+            aria-label="Find tickets"
+            aria-current={pathname === "/dashboard/tickets" ? "page" : undefined}
+          >
+            <TicketButtonDecoration />
+            <span className="nav-ticket-button__content"><Search size={19} /></span>
+          </Link>
+          <button
+            type="button"
+            className="btn btn-ghost btn-circle"
+            aria-label="Open navigation menu"
+            aria-controls="mobile-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(true)}
+          >
+            <Menu size={22} />
+          </button>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        aria-label="Close navigation menu"
+        aria-hidden={!menuOpen}
+        tabIndex={menuOpen ? 0 : -1}
+        onClick={closeMenu}
+        className={`fixed inset-0 z-60 bg-black/50 transition-opacity duration-300 md:hidden ${menuOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+      />
+      <div className="pointer-events-none fixed inset-0 z-61 h-dvh w-full overflow-x-clip md:hidden">
+        <aside
+          id="mobile-navigation"
+          role="dialog"
+          aria-label="Mobile navigation"
+          aria-modal="true"
+          aria-hidden={!menuOpen}
+          inert={!menuOpen}
+          className={`pointer-events-auto absolute right-0 top-0 flex h-full w-[min(88vw,24rem)] flex-col border-l border-base-300 bg-base-100 shadow-2xl transition-transform duration-300 ease-out ${menuOpen ? "translate-x-0" : "translate-x-full"}`}
+        >
+          <div className="flex min-h-16 items-center justify-between border-b border-base-300 px-5">
+            <Link href="/" onClick={closeMenu} className="flex items-center gap-2 text-lg font-black">
+              <span className="rounded-xl bg-primary p-2 text-primary-content"><BusFront size={19} /></span>
+              Ticket<span className="text-primary">Flow</span>
+            </Link>
+            <button type="button" className="btn btn-ghost btn-circle" aria-label="Close menu" onClick={closeMenu}>
+              <X size={21} />
+            </button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4">
+            <NavigationLinks authenticated={status === "authenticated" && Boolean(user)} mobile onNavigate={closeMenu} />
+            <div className="my-5 border-t border-base-300" />
+            {user ? (
+              <div className="flex items-center gap-3 rounded-2xl bg-base-200 p-3">
+                <ProfileAvatar user={user} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-bold">{user.name ?? "Your account"}</span>
+                  <span className="block truncate text-xs text-base-content/55">{user.email}</span>
+                </span>
+                <NotificationButton />
+              </div>
+            ) : (
+              <Link href="/login" onClick={closeMenu} className="btn btn-outline w-full">Sign in or create an account</Link>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeMenu();
+                  void signOut({ redirectTo: "/" });
+                }}
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-error transition-colors hover:bg-error/10"
+              >
+                <UserRound size={17} /> Sign out
+              </button>
+            )}
+            {status === "loading" && <div className="loading loading-spinner loading-sm m-3 text-primary" aria-label="Loading account" />}
+          </div>
+
+          <div className="border-t border-base-300 p-6">
+            <Link href={ticketsHref} onClick={closeMenu} className="btn nav-ticket-button w-full gap-2">
+              <TicketButtonDecoration />
+              <span className="nav-ticket-button__content rounded-md"><Ticket size={17} /> Find tickets</span>
+            </Link>
+            <div className="mt-3 flex items-center justify-between rounded-xl bg-base-200 px-4 py-2">
+              <span className="text-sm font-medium">Appearance</span>
+              <ThemeToggle />
+            </div>
+          </div>
+        </aside>
+      </div>
+    </header>
+  );
+}
