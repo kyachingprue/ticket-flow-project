@@ -2,6 +2,7 @@ import { TicketStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
+import { bangladeshDivisions } from "@/lib/bangladesh-divisions";
 import { getCurrentUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 import {
@@ -13,8 +14,8 @@ import {
 const createTripSchema = z.object({
   companyName: z.string().trim().min(2).max(100),
   supportPhone: z.string().trim().max(30).optional().default(""),
-  origin: z.string().trim().min(2).max(100),
-  destination: z.string().trim().min(2).max(100),
+  origin: z.enum(bangladeshDivisions),
+  destination: z.enum(bangladeshDivisions),
   busName: z.string().trim().min(2).max(100),
   busType: z.enum(["AC", "Non-AC", "Business Class", "Sleeper"]),
   departureAt: z.string().datetime(),

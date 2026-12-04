@@ -17,7 +17,7 @@ import {
   TrendingUp,
   Users
 } from "lucide-react";
-import { BookingStatus, Prisma } from "@prisma/client";
+import { BookingStatus, Prisma, Role } from "@prisma/client";
 import { SellerSalesChart, type SellerMonthlySales } from "@/components/dashboard/seller-sales-chart";
 import { formatCurrencyMinorAmount, getCurrencyMinorUnitMultiplier } from "@/lib/currency";
 import { getCurrentUser } from "@/lib/current-user";
@@ -63,7 +63,7 @@ async function OperatorDashboardOverview({
     };
   });
   const operatorSlugs = operatorWorkspaceSlugs(userId, role);
-  const [tripCount, upcomingTrips, bookingStats, paidPayments, recentBookings, platformUserStats] = await Promise.all([
+  const [tripCount, upcomingTrips, bookingStats, paidPayments, recentBookings, platformUserStats, platformPeople, sellerOperators, platformPayments, operatorTrips] = await Promise.all([
     db.ticket.count({ where: { operator: { is: { slug: { in: operatorSlugs } } } } }),
     db.ticket.findMany({
       where: {
@@ -98,6 +98,65 @@ async function OperatorDashboardOverview({
     }),
     role === "OPERATOR"
       ? db.user.groupBy({ by: ["role"], _count: { _all: true } })
+      : Promise.resolve([]),
+    role === "OPERATOR"
+      ? db.user.findMany({
+        where: { role: { in: [Role.PASSENGER, Role.SELLER] } },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          address: true,
+          role: true,
+          createdAt: true,
+          _count: { select: { bookings: true } }
+        },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 20
+      })
+      : Promise.resolve([]),
+    role === "OPERATOR"
+      ? db.operator.findMany({
+        where: { ownerId: { not: null } },
+        select: {
+          ownerId: true,
+          companyName: true,
+          _count: { select: { tickets: true } }
+        }
+      })
+      : Promise.resolve([]),
+    role === "OPERATOR"
+      ? db.payment.findMany({
+        where: { booking: { is: { user: { is: { role: { in: [Role.PASSENGER, Role.SELLER] } } } } } },
+        include: {
+          booking: {
+            select: {
+              bookingCode: true,
+              passengerName: true,
+              passengerEmail: true,
+              passengerPhone: true,
+              seatNumbers: true,
+              status: true,
+              user: { select: { name: true, email: true, role: true } },
+              ticket: { select: { route: { select: { origin: true, destination: true } } } }
+            }
+          }
+        },
+        orderBy: { createdAt: "desc" },
+        take: 50
+      })
+      : Promise.resolve([]),
+    role === "OPERATOR"
+      ? db.ticket.findMany({
+        where: { operator: { is: { slug: { in: operatorWorkspaceSlugs(userId, "OPERATOR") } } } },
+        include: {
+          route: { select: { origin: true, destination: true } },
+          bookings: { where: { status: "CONFIRMED" }, select: { seatNumbers: true } }
+        },
+        orderBy: { departureAt: "desc" },
+        take: 20
+      })
       : Promise.resolve([])
   ]);
   const revenueByCurrency = new Map<string, number>();
@@ -125,16 +184,32 @@ async function OperatorDashboardOverview({
   const platformUserCount = platformUserStats.reduce((total, group) => total + group._count._all, 0);
   const platformRoleCount = (userRole: string) =>
     platformUserStats.find((group) => group.role === userRole)?._count._all ?? 0;
+  const passengerRevenueByCurrency = new Map<string, number>();
+  let soldTicketCount = 0;
+  for (const payment of platformPayments) {
+    if (payment.status !== "SUCCEEDED" || payment.booking.user.role !== Role.PASSENGER) continue;
+    const currency = payment.currency.toUpperCase();
+    passengerRevenueByCurrency.set(currency, (passengerRevenueByCurrency.get(currency) ?? 0) + payment.amount);
+  }
+  if (role === "OPERATOR") {
+    soldTicketCount = operatorTrips.reduce((total, trip) =>
+      total + trip.bookings.reduce((tripTotal, booking) => tripTotal + booking.seatNumbers.length, 0),
+    0);
+  }
+  const formatRevenueSummary = (totals: Map<string, number>) =>
+    totals.size === 0
+      ? formatCurrencyMinorAmount(0, "BDT")
+      : Array.from(totals, ([currency, amount]) => formatCurrencyMinorAmount(amount, currency)).join(" · ");
   const metrics = [
     {
-      label: "Paid revenue",
+      label: "Operator payment",
       value: revenueValue,
       icon: CircleDollarSign,
       tone: "text-success bg-success/10",
-      detail: revenueSummary.length > 1 ? revenueSummary.join(" · ") : "Successfully settled"
+      detail: "Successfully settled operator sales"
     },
-    { label: "Confirmed bookings", value: confirmedBookings.toLocaleString("en-BD"), icon: TicketCheck, tone: "text-primary bg-primary/10", detail: "Paid and confirmed tickets" },
-    { label: "Trip inventory", value: tripCount.toLocaleString("en-BD"), icon: BusFront, tone: "text-secondary bg-secondary/10", detail: "Trips created by your workspace" },
+    { label: "Tickets created", value: tripCount.toLocaleString("en-BD"), icon: BusFront, tone: "text-secondary bg-secondary/10", detail: "All trips created in this workspace" },
+    { label: "Sold tickets", value: role === "OPERATOR" ? soldTicketCount.toLocaleString("en-BD") : confirmedBookings.toLocaleString("en-BD"), icon: TicketCheck, tone: "text-primary bg-primary/10", detail: "Confirmed seats sold" },
     { label: "Pending bookings", value: pendingBookings.toLocaleString("en-BD"), icon: Clock3, tone: "text-warning bg-warning/10", detail: "Awaiting confirmation" },
     ...(role === "OPERATOR" ? [{
       label: "Platform accounts",
@@ -142,6 +217,12 @@ async function OperatorDashboardOverview({
       icon: Users,
       tone: "text-info bg-info/10",
       detail: `${platformRoleCount("PASSENGER")} passengers · ${platformRoleCount("SELLER")} sellers · ${platformRoleCount("OPERATOR")} operators · ${platformRoleCount("ADMIN")} admins`
+    }, {
+      label: "Passenger payments",
+      value: formatRevenueSummary(passengerRevenueByCurrency),
+      icon: CreditCard,
+      tone: "text-primary bg-primary/10",
+      detail: "Successful passenger payments"
     }] : [])
   ];
 
@@ -167,7 +248,7 @@ async function OperatorDashboardOverview({
         </div>
       </section>
 
-      <section aria-label={`${workspaceLabel} business metrics`} className={`mt-6 grid gap-4 sm:grid-cols-2 ${metrics.length > 4 ? "2xl:grid-cols-5" : "2xl:grid-cols-4"}`}>
+      <section aria-label={`${workspaceLabel} business metrics`} className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {metrics.map(({ label, value, icon: Icon, tone, detail }) => (
           <article key={label} className="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex items-center justify-between gap-3">
@@ -179,6 +260,115 @@ async function OperatorDashboardOverview({
           </article>
         ))}
       </section>
+
+      {role === "OPERATOR" && (
+        <>
+          <section className="mt-6 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-primary">Account directory</p>
+                <h2 className="mt-1 text-xl font-black">Passenger & seller information</h2>
+              </div>
+              <Link href="/dashboard/operator/people" className="btn btn-ghost btn-sm gap-2">View all accounts <ArrowRight size={15} /></Link>
+            </div>
+            {platformPeople.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-base-300 px-5 py-8 text-center text-sm text-base-content/55">No passenger or seller accounts found.</p>
+            ) : (
+              <div className="mt-5 max-w-full overflow-x-auto rounded-xl border border-base-300 lg:overflow-x-hidden">
+                <table className="table table-zebra w-full min-w-[52rem] table-fixed lg:min-w-0">
+                  <thead><tr><th className="w-[24%]">Account</th><th className="w-[22%]">Contact</th><th className="w-[12%]">Role</th><th className="w-[10%]">Bookings</th><th className="w-[14%]">Tickets created</th><th className="w-[18%]">Joined</th></tr></thead>
+                  <tbody>
+                    {platformPeople.map((person) => {
+                      const sellerOperator = person.role === Role.SELLER
+                        ? sellerOperators.find((operator) => operator.ownerId === person.id)
+                        : null;
+                      return (
+                        <tr key={person.id}>
+                          <td className="overflow-hidden"><p className="truncate font-semibold">{person.name?.trim() || "Unnamed account"}</p><p className="truncate text-xs text-base-content/50">{person.email ?? "No email"}</p></td>
+                          <td className="overflow-hidden"><p className="truncate">{person.phone || "No phone"}</p><p className="truncate text-xs text-base-content/50">{person.address || "No address"}</p></td>
+                          <td><span className={`badge badge-sm ${person.role === Role.SELLER ? "badge-secondary" : "badge-primary"} badge-outline`}>{person.role.toLowerCase()}</span></td>
+                          <td className="whitespace-nowrap">{person._count.bookings.toLocaleString("en-BD")}</td>
+                          <td className="whitespace-nowrap">{person.role === Role.SELLER ? (sellerOperator?._count.tickets ?? 0).toLocaleString("en-BD") : "—"}</td>
+                          <td className="whitespace-nowrap text-xs text-base-content/60">{formatDate(person.createdAt)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <p className="mt-3 text-xs text-base-content/45">Read-only account data. Account deletion and role changes are restricted to administrators.</p>
+          </section>
+
+          <section className="mt-6 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-primary">All transactions</p>
+                <h2 className="mt-1 text-xl font-black">Passenger & seller payments</h2>
+              </div>
+              <span className="badge badge-info px-3 py-3">{platformPayments.length} recent records</span>
+            </div>
+            {platformPayments.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-base-300 px-5 py-8 text-center text-sm text-base-content/55">No passenger or seller payment records found.</p>
+            ) : (
+              <div className="mt-5 max-w-full overflow-x-auto rounded-xl border border-base-300 lg:overflow-x-hidden">
+                <table className="table table-zebra w-full min-w-[52rem] table-fixed lg:min-w-0">
+                  <thead><tr><th className="w-[22%]">Payer</th><th className="w-[19%]">Booking / route</th><th className="w-[15%]">Payment date</th><th className="w-[17%]">Reference</th><th className="w-[15%]">Amount</th><th className="w-[12%]">Status</th></tr></thead>
+                  <tbody>
+                    {platformPayments.map((payment) => (
+                      <tr key={payment.id}>
+                        <td className="overflow-hidden">
+                          <p className="truncate font-semibold">{payment.booking.passengerName || payment.booking.user.name || "Unnamed passenger"}</p>
+                          <p className="truncate text-xs text-base-content/50">{payment.booking.passengerEmail || payment.booking.user.email || "No email"}</p>
+                          <p className="truncate text-xs text-base-content/40">{payment.booking.passengerPhone || "No phone"} · {payment.booking.user.role.toLowerCase()}</p>
+                        </td>
+                        <td className="overflow-hidden"><p className="truncate font-mono text-xs font-semibold">{payment.booking.bookingCode}</p><p className="truncate text-xs text-base-content/50">{payment.booking.ticket.route.origin} <ArrowRight className="mx-1 inline" size={12} /> {payment.booking.ticket.route.destination}</p></td>
+                        <td className="whitespace-nowrap text-xs">{formatDate(payment.createdAt)}</td>
+                        <td className="truncate font-mono text-xs">{payment.paymentIntentId ?? payment.checkoutSessionId ?? payment.id}</td>
+                        <td className="whitespace-nowrap text-sm font-semibold">{formatCurrencyMinorAmount(payment.amount, payment.currency)}</td>
+                        <td><span className={`badge badge-sm ${payment.status === "SUCCEEDED" ? "badge-success" : payment.status === "PENDING" ? "badge-warning" : payment.status === "REFUNDED" ? "badge-info" : "badge-ghost"}`}>{payment.status.toLowerCase()}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="mt-6 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-primary">Operator inventory</p>
+                <h2 className="mt-1 text-xl font-black">Tickets created by this operator</h2>
+              </div>
+              <Link href="/dashboard/operator/trips" className="btn btn-ghost btn-sm gap-2">Manage tickets <ArrowRight size={15} /></Link>
+            </div>
+            {operatorTrips.length === 0 ? (
+              <p className="mt-5 rounded-2xl border border-dashed border-base-300 px-5 py-8 text-center text-sm text-base-content/55">No tickets have been created by this operator.</p>
+            ) : (
+              <div className="mt-5 overflow-x-auto">
+                <table className="table table-zebra">
+                  <thead><tr><th>Trip</th><th>Departure</th><th>Fare</th><th>Seats sold</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {operatorTrips.map((trip) => {
+                      const sold = trip.bookings.reduce((count, booking) => count + booking.seatNumbers.length, 0);
+                      return (
+                        <tr key={trip.id}>
+                          <td><p className="font-semibold">{trip.route.origin} <ArrowRight className="mx-1 inline" size={12} /> {trip.route.destination}</p><p className="mt-1 text-xs text-base-content/50">{trip.busName} · {trip.busType}</p></td>
+                          <td className="whitespace-nowrap">{formatDate(trip.departureAt)}</td>
+                          <td className="whitespace-nowrap font-semibold">{trip.fare.toLocaleString("en-BD")}</td>
+                          <td>{sold} / {trip.totalSeats}</td>
+                          <td><span className="badge badge-ghost">{trip.status.toLowerCase()}</span></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
 
       <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)]">
         <section className="min-w-0 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">

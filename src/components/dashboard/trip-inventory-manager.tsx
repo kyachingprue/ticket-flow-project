@@ -11,6 +11,7 @@ import {
   Ticket,
   Users
 } from "lucide-react";
+import { bangladeshDivisions } from "@/lib/bangladesh-divisions";
 
 type ManagedTrip = {
   id: string;
@@ -130,12 +131,18 @@ export function TripInventoryManager({
           <fieldset className="grid gap-4 rounded-2xl border border-base-300 p-4 sm:grid-cols-2 lg:grid-cols-4 sm:p-5">
             <legend className="px-2 text-sm font-bold">Route & vehicle</legend>
             <label className="form-control gap-2">
-              <span className="text-sm font-semibold">Origin</span>
-              <input className={fieldClass} name="origin" placeholder="Dhaka" minLength={2} maxLength={100} required />
+              <span className="text-sm font-semibold">Origin division</span>
+              <select className="select select-bordered w-full bg-base-100" name="origin" defaultValue="" required>
+                <option value="" disabled>Select origin division</option>
+                {bangladeshDivisions.map((division) => <option key={division} value={division}>{division}</option>)}
+              </select>
             </label>
             <label className="form-control gap-2">
-              <span className="text-sm font-semibold">Destination</span>
-              <input className={fieldClass} name="destination" placeholder="Chattogram" minLength={2} maxLength={100} required />
+              <span className="text-sm font-semibold">Destination division</span>
+              <select className="select select-bordered w-full bg-base-100" name="destination" defaultValue="" required>
+                <option value="" disabled>Select destination division</option>
+                {bangladeshDivisions.map((division) => <option key={division} value={division}>{division}</option>)}
+              </select>
             </label>
             <label className="form-control gap-2">
               <span className="text-sm font-semibold">Bus / fleet name</span>

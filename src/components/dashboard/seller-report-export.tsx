@@ -49,7 +49,7 @@ export function SellerReportExport({
     <div className="flex flex-wrap gap-2">
       <button
         type="button"
-        className="btn btn-outline btn-sm gap-2"
+        className="btn btn-secondary btn-sm gap-2"
         onClick={() => downloadCsv("ticketflow-payments.csv", [
           ["Booking", "Route", "Amount", "Currency", "Status", "Reference", "Created"],
           ...payments.map((payment) => [payment.bookingCode, payment.route, payment.amount, payment.currency, payment.status, payment.reference, payment.createdAt])
@@ -59,7 +59,7 @@ export function SellerReportExport({
       </button>
       <button
         type="button"
-        className="btn btn-outline btn-sm gap-2"
+        className="btn btn-accent btn-sm gap-2"
         onClick={() => downloadCsv("ticketflow-trips.csv", [
           ["Bus", "Route", "Type", "Departure", `Fare (${fareCurrency})`, "Seats", "Status"],
           ...trips.map((trip) => [trip.busName, trip.route, trip.busType, trip.departureAt, `${trip.currency} ${trip.fare}`, String(trip.seats), trip.status])

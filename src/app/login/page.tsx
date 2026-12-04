@@ -228,7 +228,7 @@ export default function LoginPage() {
               <span className="h-px flex-1 bg-base-300" />
             </div>
 
-            <button onClick={signInWithGoogle} className="btn btn-outline h-12 w-full gap-3 border-base-300" type="button" disabled={isBusy} aria-busy={googleSubmitting}>
+            <button onClick={signInWithGoogle} className="btn btn-neutral h-12 w-full gap-3" type="button" disabled={isBusy} aria-busy={googleSubmitting}>
               {googleSubmitting ? <span className="loading loading-spinner loading-sm" /> : <FcGoogle size={18} />}
               {googleSubmitting ? "Connecting to Google…" : "Continue with Google"}
             </button>

@@ -68,6 +68,7 @@ const operatorNavigation = [
   { href: "/dashboard/operator/tickets", label: "Find tickets", icon: Search },
   { href: "/dashboard/operator/trips", label: "Routes & schedules", icon: Route },
   { href: "/dashboard/operator/bookings", label: "Trip bookings", icon: CalendarCheck },
+  { href: "/dashboard/operator/people", label: "Passenger & seller directory", icon: UsersRound },
   { href: "/dashboard/reports", label: "Sales & reports", icon: FileBarChart },
   { href: "/dashboard/profile", label: "Account settings", icon: UserRound }
 ];

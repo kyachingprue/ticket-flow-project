@@ -25,14 +25,14 @@ export function AdminPagination({
       <p className="text-sm text-base-content/55">Page {page} of {totalPages}</p>
       <div className="flex gap-2">
         {page > 1 ? (
-          <Link className="btn btn-outline btn-sm" href={pageHref(page - 1)}>Previous</Link>
+          <Link className="btn btn-neutral btn-sm" href={pageHref(page - 1)}>Previous</Link>
         ) : (
-          <span className="btn btn-outline btn-sm pointer-events-none opacity-45" aria-disabled="true">Previous</span>
+          <span className="btn btn-neutral btn-sm pointer-events-none opacity-45" aria-disabled="true">Previous</span>
         )}
         {page < totalPages ? (
-          <Link className="btn btn-outline btn-sm" href={pageHref(page + 1)}>Next</Link>
+          <Link className="btn btn-neutral btn-sm" href={pageHref(page + 1)}>Next</Link>
         ) : (
-          <span className="btn btn-outline btn-sm pointer-events-none opacity-45" aria-disabled="true">Next</span>
+          <span className="btn btn-neutral btn-sm pointer-events-none opacity-45" aria-disabled="true">Next</span>
         )}
       </div>
     </nav>

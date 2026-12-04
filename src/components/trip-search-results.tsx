@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
+import { bangladeshDivisions } from "@/lib/bangladesh-divisions";
 import {
   ArrowDownUp,
   ArrowRight,
@@ -70,7 +71,7 @@ const defaultFilters: TripFilters = {
   sort: "departure"
 };
 
-const cities = ["Dhaka", "Chattogram", "Cox's Bazar", "Sylhet", "Rajshahi", "Khulna", "Barishal", "Rangpur"];
+const cities = [...bangladeshDivisions, "Cox's Bazar"];
 
 function formatTime(value: string) {
   return new Intl.DateTimeFormat("en-BD", {
@@ -241,7 +242,7 @@ function TripCard({ trip, canPurchase }: { trip: TripResult; canPurchase: boolea
                     aria-label={`Seat ${seat.number}${seat.available ? "" : ", unavailable"}`}
                     aria-pressed={selected}
                     onClick={() => toggleSeat(seat.number)}
-                    className={`btn btn-sm ${selected ? "btn-primary" : seat.available ? "btn-outline" : "btn-disabled opacity-45"}`}
+                    className={`btn btn-sm ${selected ? "btn-primary" : seat.available ? "btn-info" : "btn-disabled opacity-45"}`}
                   >
                     {seat.number}
                   </button>
@@ -374,7 +375,7 @@ function TripCard({ trip, canPurchase }: { trip: TripResult; canPurchase: boolea
           </div>
           <div className="mt-4 border-t border-base-300 pt-4 text-sm">
             {trip.operator.supportPhone ? (
-              <a className="btn btn-outline btn-sm gap-2" href={`tel:${trip.operator.supportPhone}`}>
+              <a className="btn btn-info btn-sm gap-2" href={`tel:${trip.operator.supportPhone}`}>
                 <Phone size={15} /> Contact operator
               </a>
             ) : (
@@ -662,7 +663,7 @@ export function TripSearchResults({
               <div className="rounded-2xl border border-error/30 bg-error/5 p-6">
                 <h3 className="text-lg font-bold">We couldn’t load trips</h3>
                 <p className="mt-2 text-sm text-base-content/65">{query.error instanceof Error ? query.error.message : "Please try searching again."}</p>
-                <button type="button" className="btn btn-outline btn-sm mt-4" onClick={() => void query.refetch()}>Try again</button>
+                <button type="button" className="btn btn-primary btn-sm mt-4" onClick={() => void query.refetch()}>Try again</button>
               </div>
             ) : trips.length === 0 ? (
               <div className="rounded-2xl border border-base-300 bg-base-100 px-6 py-12 text-center">

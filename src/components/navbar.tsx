@@ -39,19 +39,6 @@ function ProfileAvatar({ user }: { user: NonNullable<Session["user"]> }) {
   );
 }
 
-function TicketButtonDecoration() {
-  return (
-    <span className="nav-ticket-button__inner" aria-hidden="true">
-      <span className="nav-ticket-button__blobs">
-        <span className="nav-ticket-button__blob" />
-        <span className="nav-ticket-button__blob" />
-        <span className="nav-ticket-button__blob" />
-        <span className="nav-ticket-button__blob" />
-      </span>
-    </span>
-  );
-}
-
 function AccountMenu({ user }: { user: NonNullable<Session["user"]> }) {
   const [open, setOpen] = useState(false);
 
@@ -154,7 +141,6 @@ function NavigationLinks({
 
 export function Navbar() {
   const { data: session, status } = useSession();
-  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const user = session?.user;
   const ticketsHref = status === "authenticated" && user
@@ -204,12 +190,18 @@ export function Navbar() {
           )}
           <Link
             href={ticketsHref}
-            aria-label="Find tickets"
-            aria-current={pathname === "/dashboard/tickets" ? "page" : undefined}
-            className="btn btn-sm nav-ticket-button gap-2 px-2 lg:px-3"
+            onClick={closeMenu}
+            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-linear-to-r from-blue-600 via-purple-600 to-pink-600 bg-bg-size-[300%_300%] animate-[gradient_6s_ease_infinite] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-500/40 active:scale-95"
           >
-            <TicketButtonDecoration />
-            <span className="nav-ticket-button__content"><Ticket size={16} /><span className="hidden lg:inline">Find tickets</span></span>
+            <Ticket
+              size={18}
+              strokeWidth={2.3}
+              className="transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110"
+            />
+
+            <span>Find tickets</span>
+
+            <span className="pointer-events-none absolute inset-0 -translate-x-full bg-linear-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
           </Link>
         </div>
 
@@ -275,7 +267,7 @@ export function Navbar() {
                 <NotificationButton />
               </div>
             ) : (
-              <Link href="/login" onClick={closeMenu} className="btn btn-outline w-full">Sign in or create an account</Link>
+              <Link href="/login" onClick={closeMenu} className="btn btn-primary w-full">Sign in or create an account</Link>
             )}
             {user && (
               <button
@@ -292,10 +284,21 @@ export function Navbar() {
             {status === "loading" && <div className="loading loading-spinner loading-sm m-3 text-primary" aria-label="Loading account" />}
           </div>
 
-          <div className="border-t border-base-300 p-6">
-            <Link href={ticketsHref} onClick={closeMenu} className="btn nav-ticket-button w-full gap-2">
-              <TicketButtonDecoration />
-              <span className="nav-ticket-button__content rounded-md"><Ticket size={17} /> Find tickets</span>
+          <div className="border-t border-base-300 p-2">
+            <Link
+              href={ticketsHref}
+              onClick={closeMenu}
+              className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-linear-to-r from-blue-600 via-purple-600 to-pink-600 bg-bg-size-[200%_auto] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition-all duration-500 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:from-pink-600 hover:via-purple-600 hover:to-blue-600 hover:shadow-xl hover:shadow-purple-500/40 active:translate-y-0 active:scale-[0.98]"
+            >
+              <Ticket
+                size={18}
+                strokeWidth={2.3}
+                className="transition-transform duration-300 group-hover:-rotate-12 group-hover:scale-110"
+              />
+
+              <span>Find tickets</span>
+
+              <span className="absolute inset-0 -translate-x-full bg-linear/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
             </Link>
             <div className="mt-3 flex items-center justify-between rounded-xl bg-base-200 px-4 py-2">
               <span className="text-sm font-medium">Appearance</span>

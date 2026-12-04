@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ArrowDownUp, BusFront, CalendarDays, LoaderCircle, Pencil, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -47,8 +47,18 @@ function tripTone(status: string) {
 export function AdminTripManager({ trips, fareCurrency }: { trips: AdminManagedTrip[]; fareCurrency: string }) {
   const router = useRouter();
   const [editing, setEditing] = useState<AdminManagedTrip | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<AdminManagedTrip | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!pendingDelete || deletingId) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPendingDelete(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [pendingDelete, deletingId]);
 
   async function saveTrip(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,19 +95,22 @@ export function AdminTripManager({ trips, fareCurrency }: { trips: AdminManagedT
     }
   }
 
-  async function deleteTrip(trip: AdminManagedTrip) {
+  async function deleteTrip() {
+    const trip = pendingDelete;
+    if (!trip || deletingId) return;
     if (trip.bookingCount > 0) {
       toast.error("Trips with booking history cannot be deleted. Cancel the trip to preserve its records.");
+      setPendingDelete(null);
       return;
     }
-    if (!window.confirm(`Permanently delete ${trip.busName} (${trip.route.origin} to ${trip.route.destination})?`)) return;
 
     setDeletingId(trip.id);
     try {
       const response = await fetch(`/api/dashboard/admin/trips/${encodeURIComponent(trip.id)}`, { method: "DELETE" });
       const result = await response.json() as { error?: string; deleted?: boolean };
       if (!response.ok || !result.deleted) throw new Error(result.error ?? "Could not delete this trip.");
-      toast.success("Trip deleted.");
+      setPendingDelete(null);
+      toast.success("Trip deleted.", { duration: 1000 });
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not delete this trip.");
@@ -137,15 +150,15 @@ export function AdminTripManager({ trips, fareCurrency }: { trips: AdminManagedT
                     <span className={`badge badge-sm mt-1 ${tripTone(trip.status)}`}>{trip.status.toLowerCase()}</span>
                   </div>
                   <div className="flex gap-2">
-                    <button className="btn btn-outline btn-sm gap-1" type="button" onClick={() => setEditing(trip)}>
+                    <button className="btn btn-info btn-sm gap-1" type="button" onClick={() => setEditing(trip)}>
                       <Pencil size={14} /><span className="hidden sm:inline">Edit</span>
                     </button>
                     <button
-                      className="btn btn-error btn-outline btn-sm gap-1"
+                      className="btn btn-error outline-cyan-200 btn-sm gap-1"
                       type="button"
                       disabled={trip.bookingCount > 0 || deletingId === trip.id}
                       title={trip.bookingCount > 0 ? "Trips with booking history cannot be deleted" : "Delete trip"}
-                      onClick={() => void deleteTrip(trip)}
+                      onClick={() => setPendingDelete(trip)}
                     >
                       {deletingId === trip.id ? <LoaderCircle className="animate-spin" size={14} /> : <Trash2 size={14} />}
                       <span className="hidden sm:inline">Delete</span>
@@ -155,6 +168,56 @@ export function AdminTripManager({ trips, fareCurrency }: { trips: AdminManagedT
               </div>
             </article>
           ))}
+        </div>
+      )}
+
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm"
+          onClick={() => {
+            if (!deletingId) setPendingDelete(null);
+          }}
+        >
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="admin-delete-trip-title"
+            aria-describedby="admin-delete-trip-description"
+            className="w-full max-w-md rounded-xl border border-base-300 bg-base-100 p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start gap-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-error/10 text-error">
+                <Trash2 size={19} />
+              </span>
+              <div>
+                <h2 id="admin-delete-trip-title" className="text-lg font-semibold">Delete this ticket?</h2>
+                <p id="admin-delete-trip-description" className="mt-2 text-sm leading-6 text-base-content/65">
+                  This permanently deletes <span className="font-semibold text-base-content">{pendingDelete.busName}</span> on the {pendingDelete.route.origin} to {pendingDelete.route.destination} route. This action cannot be undone.
+                </p>
+              </div>
+            </div>
+            <div className="mt-6 flex flex-col-reverse justify-end gap-2 sm:flex-row">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                autoFocus
+                disabled={deletingId === pendingDelete.id}
+                onClick={() => setPendingDelete(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-error"
+                disabled={deletingId === pendingDelete.id}
+                onClick={() => void deleteTrip()}
+              >
+                {deletingId === pendingDelete.id && <LoaderCircle className="animate-spin" size={16} />}
+                {deletingId === pendingDelete.id ? "Deleting…" : "Delete ticket"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 

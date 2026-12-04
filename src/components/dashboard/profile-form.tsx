@@ -272,9 +272,9 @@ export function ProfileForm({ user }: { user: ProfileUser }) {
                   {user.role.toLowerCase()}
                 </span>
               </div>
-              <div className="flex items-start justify-between gap-3 py-3">
-                <span className="text-base-content/55">Email</span>
-                <span className="max-w-[65%] break-all text-right font-semibold">
+              <div className="flex flex-col items-start py-3">
+                <span className="text-base-content/70">Email:---</span>
+                <span className="max-w-full break-all text-sm text-right font-semibold">
                   {displayValue(user.email, "Not set")}
                 </span>
               </div>
