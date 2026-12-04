@@ -54,7 +54,7 @@ export async function getAdminAnalytics() {
     `),
     db.booking.groupBy({ by: ["status"], _count: { _all: true } }),
     db.user.groupBy({ by: ["role"], _count: { _all: true } }),
-    db.trip.groupBy({ by: ["status"], _count: { _all: true } })
+    db.ticket.groupBy({ by: ["status"], _count: { _all: true } })
   ]);
 
   const currencies = Array.from(new Set([

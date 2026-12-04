@@ -10,12 +10,12 @@ import {
   BusFront,
   LayoutDashboard,
   Menu,
-  Search,
   Ticket,
   UserRound,
   X
 } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
+import { InteractionSoundToggle } from "./interaction-sounds";
 import Image from "next/image";
 
 const primaryLinks = [
@@ -181,8 +181,8 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur-xl">
-      <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[1fr_auto] items-center gap-3 px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] md:gap-2 lg:px-10">
-        <Link href="/" className="flex w-fit items-center gap-2 text-xl font-black tracking-tight">
+      <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[1fr_auto] items-center gap-1 px-3 sm:gap-2 sm:px-6 md:grid-cols-[1fr_auto_1fr] md:gap-2 lg:px-10">
+        <Link href="/" className="flex w-fit items-center gap-2 text-lg font-black tracking-tight md:text-xl">
           <span className="rounded-xl bg-primary p-2 text-primary-content"><BusFront size={21} /></span>
           Ticket<span className="text-primary">Flow</span>
         </Link>
@@ -191,6 +191,7 @@ export function Navbar() {
 
         <div className="hidden items-center justify-self-end gap-0 md:flex lg:gap-2">
           <ThemeToggle />
+          <InteractionSoundToggle />
           {status === "authenticated" && user ? (
             <>
               <NotificationButton />
@@ -212,22 +213,14 @@ export function Navbar() {
           </Link>
         </div>
 
-        <div className="flex items-center justify-self-end gap-1 md:hidden">
+        <div className="flex items-center justify-self-end gap-0 md:hidden">
           <ThemeToggle />
+          <InteractionSoundToggle />
           {status === "authenticated" && user && (
             <Link href="/dashboard/profile" className="btn btn-ghost btn-circle p-0" aria-label="Open profile">
               <ProfileAvatar user={user} />
             </Link>
           )}
-          <Link
-            href={ticketsHref}
-            className="btn btn-circle nav-ticket-button"
-            aria-label="Find tickets"
-            aria-current={pathname === "/dashboard/tickets" ? "page" : undefined}
-          >
-            <TicketButtonDecoration />
-            <span className="nav-ticket-button__content"><Search size={19} /></span>
-          </Link>
           <button
             type="button"
             className="btn btn-ghost btn-circle"

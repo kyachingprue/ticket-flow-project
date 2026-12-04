@@ -50,10 +50,10 @@ export default async function AdminOperatorsPage({
       slug: true,
       supportPhone: true,
       createdAt: true,
-      _count: { select: { trips: true } }
+      _count: { select: { tickets: true } }
     }
   });
-  const totalTrips = await db.trip.count();
+  const totalTrips = await db.ticket.count();
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -93,7 +93,7 @@ export default async function AdminOperatorsPage({
                     <td><p className="font-semibold">{operator.companyName}</p><p className="text-xs text-base-content/45">Operator profile</p></td>
                     <td className="font-mono text-xs text-base-content/65">{operator.slug}</td>
                     <td>{operator.supportPhone || <span className="text-sm text-base-content/40">Not provided</span>}</td>
-                    <td><span className="badge badge-ghost">{operator._count.trips.toLocaleString("en-BD")}</span></td>
+                    <td><span className="badge badge-ghost">{operator._count.tickets.toLocaleString("en-BD")}</span></td>
                     <td className="whitespace-nowrap text-sm text-base-content/60">{formatDate(operator.createdAt)}</td>
                   </tr>
                 ))}

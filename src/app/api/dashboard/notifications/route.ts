@@ -19,7 +19,7 @@ export async function GET() {
       : null;
     const bookings = await db.booking.findMany({
       where: workspaceRole
-        ? { trip: { is: { operator: { is: { slug: { in: operatorWorkspaceSlugs(user.id, workspaceRole) } } } } } }
+        ? { ticket: { is: { operator: { is: { slug: { in: operatorWorkspaceSlugs(user.id, workspaceRole) } } } } } }
         : user.role === "ADMIN" ? {} : { userId: user.id },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 10,
@@ -28,7 +28,7 @@ export async function GET() {
         bookingCode: true,
         status: true,
         createdAt: true,
-        trip: {
+        ticket: {
           select: {
             route: { select: { origin: true, destination: true } }
           }

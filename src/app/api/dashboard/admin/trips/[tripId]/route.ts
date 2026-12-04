@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { BookingStatus, Prisma, TripStatus } from "@prisma/client";
+import { BookingStatus, Prisma, TicketStatus } from "@prisma/client";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 import { getCurrentUser } from "@/lib/current-user";
@@ -14,7 +14,7 @@ const tripSchema = z.object({
   arrivalAt: z.string().datetime(),
   fare: z.number().int().min(1).max(100_000),
   totalSeats: z.number().int().min(4).max(80),
-  status: z.nativeEnum(TripStatus)
+  status: z.nativeEnum(TicketStatus)
 });
 
 async function requireAdmin() {
@@ -40,8 +40,8 @@ export async function PATCH(
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Administrator access is required." }, { status: 403 });
 
-  const { tripId } = await context.params;
-  if (!tripId || tripId.length > 64) return NextResponse.json({ error: "Invalid trip." }, { status: 400 });
+  const { tripId: ticketId } = await context.params;
+  if (!ticketId || ticketId.length > 64) return NextResponse.json({ error: "Invalid trip." }, { status: 400 });
 
   let body: unknown;
   try {
@@ -64,19 +64,19 @@ export async function PATCH(
   try {
     const updatedTrip = await db.$transaction(async (tx) => {
       const lockedTrips = await tx.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "Trip" WHERE "id" = ${tripId} FOR UPDATE
+        SELECT "id" FROM "tickets" WHERE "id" = ${ticketId} FOR UPDATE
       `;
       if (lockedTrips.length === 0) throw new Error("TRIP_NOT_FOUND");
 
-      const trip = await tx.trip.findUnique({
-        where: { id: tripId },
+      const trip = await tx.ticket.findUnique({
+        where: { id: ticketId },
         select: { id: true, totalSeats: true }
       });
       if (!trip) throw new Error("TRIP_NOT_FOUND");
 
       const activeBookings = await tx.booking.findMany({
         where: {
-          tripId,
+          ticketId,
           OR: [
             { status: BookingStatus.CONFIRMED },
             { status: BookingStatus.PENDING, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }
@@ -106,8 +106,8 @@ export async function PATCH(
         select: { id: true }
       });
 
-      return tx.trip.update({
-        where: { id: tripId },
+      return tx.ticket.update({
+        where: { id: ticketId },
         data: {
           routeId: savedRoute.id,
           busName: input.busName,
@@ -145,19 +145,19 @@ export async function DELETE(
   const admin = await requireAdmin();
   if (!admin) return NextResponse.json({ error: "Administrator access is required." }, { status: 403 });
 
-  const { tripId } = await context.params;
-  if (!tripId || tripId.length > 64) return NextResponse.json({ error: "Invalid trip." }, { status: 400 });
+  const { tripId: ticketId } = await context.params;
+  if (!ticketId || ticketId.length > 64) return NextResponse.json({ error: "Invalid trip." }, { status: 400 });
 
   const result = await db.$transaction(async (tx) => {
     const lockedTrips = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "Trip" WHERE "id" = ${tripId} FOR UPDATE
+      SELECT "id" FROM "tickets" WHERE "id" = ${ticketId} FOR UPDATE
     `;
     if (lockedTrips.length === 0) return { kind: "not_found" as const };
 
-    const bookingCount = await tx.booking.count({ where: { tripId } });
+    const bookingCount = await tx.booking.count({ where: { ticketId } });
     if (bookingCount > 0) return { kind: "has_bookings" as const };
 
-    await tx.trip.delete({ where: { id: tripId } });
+    await tx.ticket.delete({ where: { id: ticketId } });
     return { kind: "deleted" as const };
   }, { maxWait: 10_000, timeout: 20_000 });
 

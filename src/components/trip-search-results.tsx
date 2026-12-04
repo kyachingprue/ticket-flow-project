@@ -161,7 +161,7 @@ function TripCard({ trip, canPurchase }: { trip: TripResult; canPurchase: boolea
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tripId: trip.id,
+          ticketId: trip.id,
           seatNumbers: selectedSeats,
           passengerName,
           passengerEmail,

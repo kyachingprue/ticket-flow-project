@@ -2,11 +2,10 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { Volume2, VolumeX } from "lucide-react";
+import { useSound } from "@/components/hooks/use-sound";
 
 const storageKey = "ticketflow:interaction-sounds";
 
-let audioContext: AudioContext | null = null;
-let lastSoundAt = 0;
 let storageReadErrorLogged = false;
 
 function subscribeToPreference(onChange: () => void) {
@@ -37,58 +36,49 @@ function getServerPreference() {
   return false;
 }
 
-function playTone(context: AudioContext) {
-  const now = context.currentTime;
-  const oscillator = context.createOscillator();
-  const volume = context.createGain();
-
-  oscillator.type = "sine";
-  oscillator.frequency.setValueAtTime(620, now);
-  oscillator.frequency.exponentialRampToValueAtTime(470, now + 0.075);
-  volume.gain.setValueAtTime(0.0001, now);
-  volume.gain.linearRampToValueAtTime(0.085, now + 0.008);
-  volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
-  oscillator.connect(volume);
-  volume.connect(context.destination);
-  oscillator.start(now);
-  oscillator.stop(now + 0.09);
-}
-
-async function playClickSound() {
-  try {
-    audioContext ??= new AudioContext();
-    if (audioContext.state === "suspended") await audioContext.resume();
-    playTone(audioContext);
-  } catch (error) {
-    console.error("Could not play the interaction sound.", error);
-  }
+export function useInteractionSoundPreference() {
+  return useSyncExternalStore(subscribeToPreference, getClientPreference, getServerPreference);
 }
 
 export function InteractionSounds() {
-  const enabled = useSyncExternalStore(subscribeToPreference, getClientPreference, getServerPreference);
+  const enabled = useInteractionSoundPreference();
+  const { playSound } = useSound();
 
   useEffect(() => {
     if (!enabled) return;
-    const onClick = (event: MouseEvent) => {
+    const playForTarget = (event: Event) => {
       if (!(event.target instanceof Element)) return;
       const target = event.target.closest<HTMLElement>("a[href], button:not(:disabled)");
       if (!target || target.matches('[aria-disabled="true"], [data-no-click-sound]')) return;
       if (target.closest("[data-ui-sound-toggle]")) return;
 
-      const now = performance.now();
-      if (now - lastSoundAt < 45) return;
-      lastSoundAt = now;
-      void playClickSound();
+      playSound(target.closest("a[href]") ? "navigation" : "click", 0.3);
     };
+    const onClick = (event: MouseEvent) => {
+      if (event.detail > 0) return;
+      playForTarget(event);
+    };
+    document.addEventListener("pointerdown", playForTarget, true);
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
-  }, [enabled]);
+    return () => {
+      document.removeEventListener("pointerdown", playForTarget, true);
+      document.removeEventListener("click", onClick, true);
+    };
+  }, [enabled, playSound]);
+
+  return null;
+}
+
+export function InteractionSoundToggle() {
+  const enabled = useInteractionSoundPreference();
+  const { playSound } = useSound();
 
   function toggleSounds() {
     const nextEnabled = !enabled;
     try {
       window.localStorage.setItem(storageKey, nextEnabled ? "on" : "off");
       window.dispatchEvent(new Event("ticketflow:interaction-sound-change"));
+      if (nextEnabled) playSound("click", 0.3);
     } catch (error) {
       console.error("Could not save the interaction sound preference.", error);
     }
@@ -98,13 +88,13 @@ export function InteractionSounds() {
     <button
       type="button"
       data-ui-sound-toggle
-      className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-2 rounded-full border border-base-300 bg-base-100/95 px-3 py-2 text-xs font-semibold text-base-content shadow-lg backdrop-blur transition hover:border-primary/40 hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:bottom-5 sm:right-5 sm:px-4 sm:py-2.5 sm:text-sm"
+      className="btn btn-ghost btn-circle"
       aria-label={enabled ? "Turn click sounds off" : "Turn click sounds on"}
       aria-pressed={enabled}
+      title={enabled ? "Click sounds on" : "Click sounds off"}
       onClick={toggleSounds}
     >
       {enabled ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
-      <span>{enabled ? "Sounds on" : "Sounds off"}</span>
     </button>
   );
 }

@@ -9,7 +9,7 @@ import { getCurrencyMinorUnitMultiplier } from "@/lib/currency";
 import { getStripe, getStripeCurrency } from "@/lib/stripe";
 
 const checkoutSchema = z.object({
-  tripId: z.string().min(1).max(64),
+  ticketId: z.string().min(1).max(64),
   seatNumbers: z.array(z.string().regex(/^\d{1,2}[A-D]$/)).min(1).max(6),
   passengerName: z.string().trim().min(2).max(80),
   passengerEmail: z.string().trim().email().max(254),
@@ -120,10 +120,10 @@ export async function POST(request: Request) {
         quantity: parsed.data.seatNumbers.length,
         price_data: {
           currency,
-          unit_amount: booking.trip.fare * currencyMultiplier,
+          unit_amount: booking.ticket.fare * currencyMultiplier,
           product_data: {
-            name: `${booking.trip.route.origin} to ${booking.trip.route.destination}`,
-            description: `${booking.trip.busName} · ${parsed.data.seatNumbers.join(", ")} · ${booking.bookingCode}`
+            name: `${booking.ticket.route.origin} to ${booking.ticket.route.destination}`,
+            description: `${booking.ticket.busName} · ${parsed.data.seatNumbers.join(", ")} · ${booking.bookingCode}`
           }
         }
       }],
@@ -167,13 +167,13 @@ async function reserveBooking(
 ) {
   return db.$transaction(async (tx) => {
     const lockedTrips = await tx.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "Trip" WHERE "id" = ${input.tripId} FOR UPDATE
+      SELECT "id" FROM "tickets" WHERE "id" = ${input.ticketId} FOR UPDATE
     `;
     if (lockedTrips.length === 0) throw new Error("TRIP_UNAVAILABLE");
 
     const now = new Date();
-    const trip = await tx.trip.findUnique({
-      where: { id: input.tripId },
+    const trip = await tx.ticket.findUnique({
+      where: { id: input.ticketId },
       include: { route: true, operator: true }
     });
     if (!trip || trip.status !== "SCHEDULED" || trip.departureAt <= now) throw new Error("TRIP_UNAVAILABLE");
@@ -188,7 +188,7 @@ async function reserveBooking(
 
     const occupiedBookings = await tx.booking.findMany({
       where: {
-        tripId: trip.id,
+        ticketId: trip.id,
         OR: [
           { status: BookingStatus.CONFIRMED },
           { status: BookingStatus.PENDING, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }
@@ -204,7 +204,7 @@ async function reserveBooking(
       data: {
         bookingCode: `RP-${randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase()}`,
         userId,
-        tripId: trip.id,
+        ticketId: trip.id,
         seatNumbers: input.seatNumbers,
         passengerName: input.passengerName,
         passengerEmail: input.passengerEmail.toLowerCase(),
@@ -221,7 +221,7 @@ async function reserveBooking(
           }
         }
       },
-      include: { payment: true, trip: { include: { route: true, operator: true } } }
+      include: { payment: true, ticket: { include: { route: true, operator: true } } }
     });
   }, {
     isolationLevel: "ReadCommitted",

@@ -35,9 +35,9 @@ export default async function OperatorBookingsPage() {
   if (user.role !== "OPERATOR") redirect("/dashboard");
 
   const bookings = await db.booking.findMany({
-    where: { trip: { is: { operator: { is: { slug: { in: operatorWorkspaceSlugs(user.id, "OPERATOR") } } } } } },
+    where: { ticket: { is: { operator: { is: { slug: { in: operatorWorkspaceSlugs(user.id, "OPERATOR") } } } } } },
     include: {
-      trip: {
+      ticket: {
         include: {
           route: { select: { origin: true, destination: true } }
         }
@@ -76,8 +76,8 @@ export default async function OperatorBookingsPage() {
                 {bookings.map((booking) => (
                   <tr key={booking.id}>
                     <td>
-                      <p className="whitespace-nowrap font-medium">{booking.trip.route.origin} <ArrowRight className="mx-1 inline" size={13} /> {booking.trip.route.destination}</p>
-                      <p className="mt-1 flex items-center gap-1 text-xs text-base-content/50"><CalendarCheck size={12} />{formatDate(booking.trip.departureAt)}</p>
+                      <p className="whitespace-nowrap font-medium">{booking.ticket.route.origin} <ArrowRight className="mx-1 inline" size={13} /> {booking.ticket.route.destination}</p>
+                      <p className="mt-1 flex items-center gap-1 text-xs text-base-content/50"><CalendarCheck size={12} />{formatDate(booking.ticket.departureAt)}</p>
                     </td>
                     <td className="whitespace-nowrap">{booking.seatNumbers.join(", ")}</td>
                     <td>

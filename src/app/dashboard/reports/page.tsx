@@ -66,7 +66,7 @@ export default async function WorkspaceReportsPage() {
   const workspaceLabel = role === "SELLER" ? "seller" : "operator";
 
   const [trips, payments, bookingStats] = await Promise.all([
-    db.trip.findMany({
+    db.ticket.findMany({
       where: { operator: { is: { slug: { in: operatorSlugs } } } },
       include: {
         route: { select: { origin: true, destination: true } },
@@ -78,11 +78,11 @@ export default async function WorkspaceReportsPage() {
       orderBy: { departureAt: "desc" }
     }),
     db.payment.findMany({
-      where: { booking: { is: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } } } },
+      where: { booking: { is: { ticket: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } } } },
       include: {
         booking: {
           include: {
-            trip: {
+            ticket: {
               include: { route: { select: { origin: true, destination: true } } }
             }
           }
@@ -92,7 +92,7 @@ export default async function WorkspaceReportsPage() {
     }),
     db.booking.groupBy({
       by: ["status"],
-      where: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
+      where: { ticket: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
       _count: { _all: true }
     })
   ]);
@@ -111,7 +111,7 @@ export default async function WorkspaceReportsPage() {
   const monthlySales = buildMonthlySales(successfulPayments, chartCurrency);
   const reportPayments = payments.map((payment) => ({
     bookingCode: payment.booking.bookingCode,
-    route: `${payment.booking.trip.route.origin} to ${payment.booking.trip.route.destination}`,
+    route: `${payment.booking.ticket.route.origin} to ${payment.booking.ticket.route.destination}`,
     amount: formatCurrencyMinorAmount(payment.amount, payment.currency),
     currency: payment.currency.toUpperCase(),
     status: payment.status,
@@ -234,7 +234,7 @@ export default async function WorkspaceReportsPage() {
               <tbody>
                 {payments.map((payment) => (
                   <tr key={payment.id}>
-                    <td><p className="font-semibold">{payment.booking.bookingCode}</p><p className="text-xs text-base-content/50">{payment.booking.trip.route.origin} to {payment.booking.trip.route.destination}</p></td>
+                    <td><p className="font-semibold">{payment.booking.bookingCode}</p><p className="text-xs text-base-content/50">{payment.booking.ticket.route.origin} to {payment.booking.ticket.route.destination}</p></td>
                     <td className="whitespace-nowrap">{formatDate(payment.createdAt)}</td>
                     <td className="max-w-40 truncate font-mono text-xs">{payment.paymentIntentId ?? payment.checkoutSessionId ?? payment.id}</td>
                     <td className="whitespace-nowrap font-semibold">{formatCurrencyMinorAmount(payment.amount, payment.currency)}</td>

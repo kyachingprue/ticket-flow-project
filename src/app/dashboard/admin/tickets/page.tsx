@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Prisma, TripStatus } from "@prisma/client";
+import { Prisma, TicketStatus } from "@prisma/client";
 import { AdminPagination } from "@/components/dashboard/admin-pagination";
 import { AdminTripManager } from "@/components/dashboard/admin/admin-trip-manager";
 import { requireAdminUser } from "@/lib/admin-access";
@@ -13,8 +13,8 @@ export const metadata: Metadata = {
 
 const pageSize = 12;
 
-function isTripStatus(value: string | undefined): value is TripStatus {
-  return value !== undefined && Object.values(TripStatus).some((status) => status === value);
+function isTicketStatus(value: string | undefined): value is TicketStatus {
+  return value !== undefined && Object.values(TicketStatus).some((status) => status === value);
 }
 
 export default async function AdminTicketsPage({
@@ -25,9 +25,9 @@ export default async function AdminTicketsPage({
   await requireAdminUser("/dashboard/admin/tickets");
   const params = await searchParams;
   const query = (params.q ?? "").trim().slice(0, 80);
-  const status = isTripStatus(params.status) ? params.status : undefined;
+  const status = isTicketStatus(params.status) ? params.status : undefined;
   const requestedPage = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
-  const where: Prisma.TripWhereInput = {
+  const where: Prisma.TicketWhereInput = {
     ...(status ? { status } : {}),
     ...(query ? {
       OR: [
@@ -39,10 +39,10 @@ export default async function AdminTicketsPage({
       ]
     } : {})
   };
-  const total = await db.trip.count({ where });
+  const total = await db.ticket.count({ where });
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(requestedPage, totalPages);
-  const trips = await db.trip.findMany({
+  const trips = await db.ticket.findMany({
     where,
     orderBy: [{ departureAt: "desc" }, { id: "desc" }],
     skip: (page - 1) * pageSize,
@@ -63,8 +63,8 @@ export default async function AdminTicketsPage({
       }
     }
   });
-  const managedTrips = trips.map(({ bookings, ...trip }) => ({
-    ...trip,
+  const managedTrips = trips.map(({ bookings, ...ticket }) => ({
+    ...ticket,
     bookingCount: bookings.length,
     soldSeats: bookings
       .filter((booking) =>
@@ -94,7 +94,7 @@ export default async function AdminTicketsPage({
           <span className="label-text mb-2 text-xs font-semibold text-base-content/55">Trip status</span>
           <select name="status" defaultValue={status ?? ""} className="select select-bordered w-full">
             <option value="">All statuses</option>
-            {Object.values(TripStatus).map((value) => <option key={value} value={value}>{value.toLowerCase()}</option>)}
+            {Object.values(TicketStatus).map((value) => <option key={value} value={value}>{value.toLowerCase()}</option>)}
           </select>
         </label>
         <button className="btn btn-primary" type="submit">Apply filters</button>

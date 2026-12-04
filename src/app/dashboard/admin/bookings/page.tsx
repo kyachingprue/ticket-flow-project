@@ -70,7 +70,7 @@ export default async function AdminBookingsPage({
       totalAmount: true,
       status: true,
       createdAt: true,
-      trip: {
+      ticket: {
         select: {
           busName: true,
           departureAt: true,
@@ -127,9 +127,9 @@ export default async function AdminBookingsPage({
                       <p className="text-xs text-base-content/45">{booking.passengerPhone}</p>
                     </td>
                     <td className="min-w-52">
-                      <p className="font-semibold">{booking.trip.route.origin} <span aria-hidden="true">→</span> {booking.trip.route.destination}</p>
-                      <p className="mt-1 text-xs text-base-content/55">{booking.trip.operator.companyName} · {booking.trip.busName}</p>
-                      <p className="text-xs text-base-content/45">{formatDate(booking.trip.departureAt)}</p>
+                      <p className="font-semibold">{booking.ticket.route.origin} <span aria-hidden="true">→</span> {booking.ticket.route.destination}</p>
+                      <p className="mt-1 text-xs text-base-content/55">{booking.ticket.operator.companyName} · {booking.ticket.busName}</p>
+                      <p className="text-xs text-base-content/45">{formatDate(booking.ticket.departureAt)}</p>
                     </td>
                     <td className="min-w-36">
                       <p className="font-mono text-xs font-semibold">{booking.bookingCode}</p>

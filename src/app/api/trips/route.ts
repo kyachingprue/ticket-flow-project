@@ -15,7 +15,7 @@ const getCachedTrips = nextCache(
     };
     const now = new Date();
 
-    const trips = await db.trip.findMany({
+    const trips = await db.ticket.findMany({
       where: {
         status: { in: ["SCHEDULED", "BOARDING"] },
         departureAt,
@@ -39,14 +39,14 @@ const getCachedTrips = nextCache(
       take: 50
     });
 
-    return trips.map(({ bookings, ...trip }) => {
+    return trips.map(({ bookings, ...ticket }) => {
       const occupiedSeats = new Set(bookings.flatMap((booking) => booking.seatNumbers));
-      const seatMap = Array.from({ length: trip.totalSeats }, (_, index) => {
+      const seatMap = Array.from({ length: ticket.totalSeats }, (_, index) => {
         const seatNumber = `${Math.floor(index / 4) + 1}${String.fromCharCode(65 + (index % 4))}`;
         return { number: seatNumber, available: !occupiedSeats.has(seatNumber) };
       });
       return {
-        ...trip,
+        ...ticket,
         availableSeats: seatMap.filter((seat) => seat.available).length,
         seatMap
       };

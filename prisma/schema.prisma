@@ -22,7 +22,7 @@ enum BookingStatus {
   REFUNDED
 }
 
-enum TripStatus {
+enum TicketStatus {
   SCHEDULED
   BOARDING
   DEPARTED
@@ -99,7 +99,7 @@ model Operator {
   supportPhone String?
   ownerId      String?  @unique
   owner        User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  trips        Trip[]
+  tickets      Ticket[]
   createdAt    DateTime @default(now())
 }
 
@@ -108,36 +108,37 @@ model Route {
   origin      String
   destination String
   distanceKm  Int?
-  trips       Trip[]
+  tickets     Ticket[]
   createdAt   DateTime @default(now())
 
   @@index([origin, destination])
 }
 
-model Trip {
-  id          String     @id @default(cuid())
+model Ticket {
+  id          String       @id @default(cuid())
   operatorId  String
   routeId     String
   busName     String
-  busType     String     @default("AC")
+  busType     String       @default("AC")
   departureAt DateTime
   arrivalAt   DateTime
   fare        Int
-  totalSeats  Int        @default(40)
-  status      TripStatus @default(SCHEDULED)
-  operator    Operator   @relation(fields: [operatorId], references: [id])
-  route       Route      @relation(fields: [routeId], references: [id])
+  totalSeats  Int          @default(40)
+  status      TicketStatus @default(SCHEDULED)
+  operator    Operator     @relation(fields: [operatorId], references: [id])
+  route       Route        @relation(fields: [routeId], references: [id])
   bookings    Booking[]
-  createdAt   DateTime   @default(now())
+  createdAt   DateTime     @default(now())
 
-  @@index([departureAt, status])
+  @@index([departureAt, status], map: "tickets_departureAt_status_idx")
+  @@map("tickets")
 }
 
 model Booking {
   id             String        @id @default(cuid())
   bookingCode    String        @unique
   userId         String
-  tripId         String
+  ticketId       String
   seatNumbers    String[]
   passengerName  String
   passengerEmail String
@@ -147,30 +148,30 @@ model Booking {
   confirmedAt    DateTime?
   expiresAt      DateTime?
   user           User          @relation(fields: [userId], references: [id])
-  trip           Trip          @relation(fields: [tripId], references: [id])
+  ticket         Ticket        @relation(fields: [ticketId], references: [id])
   payment        Payment?
   createdAt      DateTime      @default(now())
 
   @@index([userId, createdAt])
-  @@index([tripId, status])
+  @@index([ticketId, status], map: "Booking_ticketId_status_idx")
   @@index([expiresAt])
 }
 
 model Payment {
-  id                    String        @id @default(cuid())
-  bookingId             String        @unique
-  amount                Int
-  currency              String        @default("bdt")
-  provider              String        @default("stripe")
-  status                PaymentStatus @default(PENDING)
-  checkoutSessionId     String?       @unique
-  checkoutUrl           String?
-  paymentIntentId       String?       @unique
-  expiresAt             DateTime?
-  paidAt                DateTime?
-  booking               Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  createdAt             DateTime      @default(now())
-  updatedAt             DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  bookingId         String        @unique
+  amount            Int
+  currency          String        @default("bdt")
+  provider          String        @default("stripe")
+  status            PaymentStatus @default(PENDING)
+  checkoutSessionId String?       @unique
+  checkoutUrl       String?
+  paymentIntentId   String?       @unique
+  expiresAt         DateTime?
+  paidAt            DateTime?
+  booking           Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   @@index([status, createdAt])
 }

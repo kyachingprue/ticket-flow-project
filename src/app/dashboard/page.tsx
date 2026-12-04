@@ -64,8 +64,8 @@ async function OperatorDashboardOverview({
   });
   const operatorSlugs = operatorWorkspaceSlugs(userId, role);
   const [tripCount, upcomingTrips, bookingStats, paidPayments, recentBookings, platformUserStats] = await Promise.all([
-    db.trip.count({ where: { operator: { is: { slug: { in: operatorSlugs } } } } }),
-    db.trip.findMany({
+    db.ticket.count({ where: { operator: { is: { slug: { in: operatorSlugs } } } } }),
+    db.ticket.findMany({
       where: {
         operator: { is: { slug: { in: operatorSlugs } } },
         status: { in: ["SCHEDULED", "BOARDING"] },
@@ -80,19 +80,19 @@ async function OperatorDashboardOverview({
     }),
     db.booking.groupBy({
       by: ["status"],
-      where: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
+      where: { ticket: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
       _count: { _all: true }
     }),
     db.payment.findMany({
       where: {
         status: "SUCCEEDED",
-        booking: { is: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } } }
+        booking: { is: { ticket: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } } }
       },
       select: { amount: true, currency: true, paidAt: true }
     }),
     db.booking.findMany({
-      where: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
-      include: { trip: { include: { route: { select: { origin: true, destination: true } } } } },
+      where: { ticket: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
+      include: { ticket: { include: { route: { select: { origin: true, destination: true } } } } },
       orderBy: { createdAt: "desc" },
       take: 5
     }),
@@ -251,7 +251,7 @@ async function OperatorDashboardOverview({
                 {recentBookings.map((booking) => (
                   <tr key={booking.id}>
                     <td className="font-mono text-xs font-semibold">{booking.bookingCode}</td>
-                    <td>{booking.trip.route.origin} <ArrowRight className="mx-1 inline" size={13} /> {booking.trip.route.destination}</td>
+                    <td>{booking.ticket.route.origin} <ArrowRight className="mx-1 inline" size={13} /> {booking.ticket.route.destination}</td>
                     <td className="whitespace-nowrap">{formatDate(booking.createdAt)}</td>
                     <td><span className={`badge ${booking.status === BookingStatus.CONFIRMED ? "badge-success" : booking.status === BookingStatus.PENDING ? "badge-warning" : "badge-ghost"}`}>{booking.status.toLowerCase()}</span></td>
                   </tr>
@@ -281,7 +281,7 @@ export default async function DashboardPage() {
   const upcomingWhere: Prisma.BookingWhereInput = {
     userId,
     status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] },
-    trip: { is: { departureAt: { gte: now } } }
+    ticket: { is: { departureAt: { gte: now } } }
   };
   const dashboardData = await Promise.all([
     db.booking.groupBy({
@@ -293,10 +293,10 @@ export default async function DashboardPage() {
     db.booking.count({ where: upcomingWhere }),
     db.booking.findMany({
       where: upcomingWhere,
-      orderBy: { trip: { departureAt: "asc" } },
+      orderBy: { ticket: { departureAt: "asc" } },
       take: 3,
       include: {
-        trip: {
+        ticket: {
           include: {
             route: true,
             operator: true
@@ -401,12 +401,12 @@ export default async function DashboardPage() {
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Ticket size={19} /></span>
                     <div className="min-w-0">
-                      <p className="truncate font-bold">{booking.trip.route.origin} <ArrowRight className="mx-1 inline" size={14} /> {booking.trip.route.destination}</p>
-                      <p className="mt-1 truncate text-sm text-base-content/55">{booking.trip.operator.companyName} · {booking.bookingCode}</p>
+                      <p className="truncate font-bold">{booking.ticket.route.origin} <ArrowRight className="mx-1 inline" size={14} /> {booking.ticket.route.destination}</p>
+                      <p className="mt-1 truncate text-sm text-base-content/55">{booking.ticket.operator.companyName} · {booking.bookingCode}</p>
                     </div>
                   </div>
                   <div className="text-left sm:text-right">
-                    <p className="font-semibold">{formatDate(booking.trip.departureAt)}</p>
+                    <p className="font-semibold">{formatDate(booking.ticket.departureAt)}</p>
                     <p className="mt-1 text-xs text-base-content/50">{booking.seatNumbers.length} {booking.seatNumbers.length === 1 ? "seat" : "seats"} · {booking.status.toLowerCase()}</p>
                   </div>
                 </li>

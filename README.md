@@ -24,10 +24,14 @@ The dashboard provides separate passenger, seller, and operator workspaces. Sell
 
 Open `http://localhost:3000`.
 
+On Windows, stop the development server before running `npm run db:generate`; a running Next.js process can lock Prisma's query-engine DLL. `npm run dev` uses the generated client without regenerating it on every start. If you change `prisma/schema.prisma`, stop the server, run `npm run db:generate`, then restart the server.
+
 ## Required external setup
 
 ### Neon PostgreSQL
 Create a Neon project and use its pooled connection string for `DATABASE_URL`; keep `sslmode=require`. Prisma defaults to a pool of 15 connections and a 30-second pool wait. Set `PRISMA_CONNECTION_LIMIT` or `PRISMA_POOL_TIMEOUT` to tune these values for your database plan; existing connection-string parameters are preserved unless the matching environment variable is set.
+
+The Prisma `Ticket` model maps to PostgreSQL's `tickets` table, and bookings reference tickets through `ticketId`. Apply checked-in schema migrations to existing databases with `npx prisma migrate deploy`; the ticket rename migration preserves existing records.
 
 ### Auth.js Google OAuth
 Create OAuth credentials in Google Cloud Console. Add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI (and the matching production callback URL when deployed). Set `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and generate `AUTH_SECRET`. The login page supports email/password registration and sign-in as well as Google OAuth; sessions use JWTs.

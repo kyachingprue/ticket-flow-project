@@ -51,7 +51,7 @@ export default async function AdminOverviewPage() {
         where: { status: PaymentStatus.SUCCEEDED },
         _sum: { amount: true }
       }),
-      db.trip.count(),
+      db.ticket.count(),
       db.operator.count(),
       db.payment.count(),
       db.booking.findMany({
@@ -65,7 +65,7 @@ export default async function AdminOverviewPage() {
           status: true,
           totalAmount: true,
           createdAt: true,
-          trip: {
+          ticket: {
             select: {
               route: { select: { origin: true, destination: true } },
               operator: { select: { companyName: true } }
@@ -150,7 +150,7 @@ export default async function AdminOverviewPage() {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{booking.passengerName}</p>
                     <p className="truncate text-xs text-base-content/55">
-                      {booking.trip.route.origin} <ArrowRight className="mx-1 inline" size={11} /> {booking.trip.route.destination}
+                      {booking.ticket.route.origin} <ArrowRight className="mx-1 inline" size={11} /> {booking.ticket.route.destination}
                     </p>
                     <p className="truncate font-mono text-[11px] text-base-content/40">{booking.bookingCode} · {formatDate(booking.createdAt)}</p>
                   </div>

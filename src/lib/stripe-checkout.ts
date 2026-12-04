@@ -19,7 +19,7 @@ export async function finalizePaidCheckout(session: Stripe.Checkout.Session, exp
       include: {
         booking: {
           include: {
-            trip: { include: { route: true, operator: true } }
+            ticket: { include: { route: true, operator: true } }
           }
         }
       }
@@ -53,7 +53,7 @@ export async function finalizePaidCheckout(session: Stripe.Checkout.Session, exp
     const booking = await tx.booking.update({
       where: { id: payment.bookingId },
       data: { status: "CONFIRMED", confirmedAt: new Date(), expiresAt: null },
-      include: { trip: { include: { route: true, operator: true } } }
+      include: { ticket: { include: { route: true, operator: true } } }
     });
 
     return { booking, newlyConfirmed: true };

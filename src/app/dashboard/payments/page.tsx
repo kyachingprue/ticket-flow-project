@@ -50,7 +50,7 @@ export default async function PaymentsPage({
     include: {
       booking: {
         include: {
-          trip: {
+          ticket: {
             include: { route: true, operator: true }
           }
         }
@@ -105,9 +105,9 @@ export default async function PaymentsPage({
                 </div>
                 <div className="grid gap-5 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-base-content/55">{booking.trip.operator.companyName} · {booking.trip.busName}</p>
+                    <p className="truncate text-sm font-semibold text-base-content/55">{booking.ticket.operator.companyName} · {booking.ticket.busName}</p>
                     <p className="mt-2 flex flex-wrap items-center gap-2 text-lg font-black">
-                      <span>{booking.trip.route.origin}</span><ArrowRight size={15} className="text-primary" /><span>{booking.trip.route.destination}</span>
+                      <span>{booking.ticket.route.origin}</span><ArrowRight size={15} className="text-primary" /><span>{booking.ticket.route.destination}</span>
                     </p>
                     <div className="mt-3 grid gap-1 text-xs text-base-content/55 sm:grid-cols-2">
                       <p>Provider: <span className="font-semibold uppercase">{payment.provider}</span></p>

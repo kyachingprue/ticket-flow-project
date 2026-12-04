@@ -22,7 +22,7 @@ export default async function SellerTicketsPage() {
       where: { slug: { in: operatorSlugs } },
       select: { companyName: true }
     }),
-    db.trip.findMany({
+    db.ticket.findMany({
       where: { operator: { is: { slug: { in: operatorSlugs } } } },
       include: {
         route: { select: { origin: true, destination: true } },
@@ -35,8 +35,8 @@ export default async function SellerTicketsPage() {
     })
   ]);
   const displayName = user.name?.trim() || user.email?.split("@")[0] || "Seller";
-  const sellerTrips = trips.map(({ bookings, ...trip }) => ({
-    ...trip,
+  const sellerTrips = trips.map(({ bookings, ...ticket }) => ({
+    ...ticket,
     soldSeats: bookings.reduce((total, booking) => total + booking.seatNumbers.length, 0)
   }));
 

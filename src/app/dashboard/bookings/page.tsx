@@ -38,7 +38,7 @@ export default async function BookingsPage({
     where: { userId },
     orderBy: { createdAt: "desc" },
     include: {
-      trip: {
+      ticket: {
         include: {
           route: true,
           operator: true
@@ -87,14 +87,14 @@ export default async function BookingsPage({
               </div>
               <div className="grid gap-5 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-base-content/55">{booking.trip.operator.companyName} · {booking.trip.busName} · {booking.trip.busType}</p>
+                  <p className="truncate text-sm font-semibold text-base-content/55">{booking.ticket.operator.companyName} · {booking.ticket.busName} · {booking.ticket.busType}</p>
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-lg font-black">
-                    <span>{booking.trip.route.origin}</span>
+                    <span>{booking.ticket.route.origin}</span>
                     <ArrowRight size={16} className="text-primary" />
-                    <span>{booking.trip.route.destination}</span>
+                    <span>{booking.ticket.route.destination}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-base-content/60">
-                    <span className="flex items-center gap-1.5"><CalendarDays size={15} />{formatDate(booking.trip.departureAt)}</span>
+                    <span className="flex items-center gap-1.5"><CalendarDays size={15} />{formatDate(booking.ticket.departureAt)}</span>
                     <span>{booking.seatNumbers.length} {booking.seatNumbers.length === 1 ? "seat" : "seats"}: {booking.seatNumbers.join(", ")}</span>
                   </div>
                 </div>

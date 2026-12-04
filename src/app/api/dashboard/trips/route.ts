@@ -1,4 +1,4 @@
-import { TripStatus } from "@prisma/client";
+import { TicketStatus } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
@@ -33,7 +33,7 @@ export async function GET() {
   const workspace = await getWorkspaceUser();
   if (!workspace) return NextResponse.json({ error: "Operator workspace access is required." }, { status: 403 });
 
-  const trips = await db.trip.findMany({
+  const trips = await db.ticket.findMany({
     where: { operator: { is: { slug: { in: operatorWorkspaceSlugs(workspace.userId, workspace.role) } } } },
     include: {
       route: { select: { origin: true, destination: true } },
@@ -46,8 +46,8 @@ export async function GET() {
     orderBy: { departureAt: "desc" }
   });
 
-  return NextResponse.json(trips.map(({ bookings, ...trip }) => ({
-    ...trip,
+  return NextResponse.json(trips.map(({ bookings, ...ticket }) => ({
+    ...ticket,
     soldSeats: bookings.reduce((total, booking) => total + booking.seatNumbers.length, 0)
   })));
 }
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
     data: { origin, destination },
     select: { id: true }
   });
-  const trip = await db.trip.create({
+  const trip = await db.ticket.create({
     data: {
       operatorId: operator.id,
       routeId: savedRoute.id,
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
       arrivalAt: arrival,
       fare,
       totalSeats,
-      status: TripStatus.SCHEDULED
+      status: TicketStatus.SCHEDULED
     },
     select: { id: true }
   });

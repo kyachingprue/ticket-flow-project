@@ -85,20 +85,20 @@ async function main() {
       totalSeats: sample.totalSeats,
       status: "SCHEDULED" as const
     };
-    const existing = await db.trip.findFirst({
+    const existing = await db.ticket.findFirst({
       where: { operatorId, routeId: route.id, busName: sample.busName }
     });
 
     if (existing) {
-      const bookingCount = await db.booking.count({ where: { tripId: existing.id } });
+      const bookingCount = await db.booking.count({ where: { ticketId: existing.id } });
       if (bookingCount > 0) {
         preserved++;
         continue;
       }
-      await db.trip.update({ where: { id: existing.id }, data });
+      await db.ticket.update({ where: { id: existing.id }, data });
       updated++;
     } else {
-      await db.trip.create({ data });
+      await db.ticket.create({ data });
       inserted++;
     }
   }

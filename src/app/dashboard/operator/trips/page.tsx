@@ -25,7 +25,7 @@ export default async function OperatorTripsPage() {
       where: { slug: { in: operatorSlugs } },
       select: { companyName: true }
     }),
-    db.trip.findMany({
+    db.ticket.findMany({
       where: { operator: { is: { slug: { in: operatorSlugs } } } },
       include: {
         route: { select: { origin: true, destination: true } },
@@ -37,8 +37,8 @@ export default async function OperatorTripsPage() {
       orderBy: { departureAt: "desc" }
     })
   ]);
-  const inventory = trips.map(({ bookings, ...trip }) => ({
-    ...trip,
+  const inventory = trips.map(({ bookings, ...ticket }) => ({
+    ...ticket,
     soldSeats: bookings.reduce((count, booking) => count + booking.seatNumbers.length, 0)
   }));
 
