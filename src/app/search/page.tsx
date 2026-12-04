@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/navbar";
 import { TripSearchResults } from "@/components/trip-search-results";
+import { getCurrentUser } from "@/lib/current-user";
 
 export const metadata: Metadata = {
   title: "Find tickets | TicketFlow",
@@ -12,7 +13,8 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; date?: string }>;
 }) {
-  const params = await searchParams;
+  const [params, user] = await Promise.all([searchParams, getCurrentUser()]);
+  const role = user?.role;
   const initialFrom = params.from ?? "Dhaka";
   const initialTo = params.to ?? "Chattogram";
   const date = params.date ?? "";
@@ -25,6 +27,7 @@ export default async function SearchPage({
         initialFrom={initialFrom}
         initialTo={initialTo}
         date={date}
+        canPurchase={role !== "SELLER" && role !== "OPERATOR"}
       />
     </>
   );

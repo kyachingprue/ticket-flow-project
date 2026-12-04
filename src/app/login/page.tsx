@@ -155,7 +155,7 @@ export default function LoginPage() {
               {isSignup && (
                 <label className="form-control gap-4">
                   <span className="label-text font-semibold">Full name</span>
-                  <span className="relative block pt-2">
+                  <span className="relative block py-2">
                     <UserRound size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base-content/40" />
                     <input
                       autoComplete="name"
@@ -172,7 +172,7 @@ export default function LoginPage() {
               )}
               <label className="form-control gap-4">
                 <span className="label-text font-semibold">Email address</span>
-                <span className="relative block pt-2">
+                <span className="relative block py-2">
                   <Mail size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base-content/40" />
                   <input
                     autoComplete="email"
@@ -188,7 +188,7 @@ export default function LoginPage() {
               </label>
               <label className="form-control gap-4">
                 <span className="label-text font-semibold">Password</span>
-                <span className="relative block pt-2">
+                <span className="relative block py-2">
                   <LockKeyhole size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-base-content/40" />
                   <input
                     autoComplete={isSignup ? "new-password" : "current-password"}

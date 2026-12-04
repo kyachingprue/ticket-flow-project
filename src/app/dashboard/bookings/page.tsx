@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, CalendarDays, Search, Ticket } from "lucide-react";
-import { auth } from "@/auth";
+import { getCurrentUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 import { money } from "@/lib/utils";
 
@@ -29,9 +29,10 @@ export default async function BookingsPage({
   searchParams: Promise<{ payment?: string }>;
 }) {
   const params = await searchParams;
-  const session = await auth();
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) redirect("/login?callbackUrl=/dashboard/bookings");
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?callbackUrl=/dashboard/bookings");
+  const userId = user.id;
+  if (user.role === "SELLER" || user.role === "OPERATOR") redirect("/dashboard");
 
   const bookings = await db.booking.findMany({
     where: { userId },

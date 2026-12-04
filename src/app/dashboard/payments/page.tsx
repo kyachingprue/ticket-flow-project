@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight, CreditCard, ExternalLink, ReceiptText, Search, ShieldCheck } from "lucide-react";
 import { PaymentStatus } from "@prisma/client";
-import { auth } from "@/auth";
+import { getCurrentUser } from "@/lib/current-user";
 import { getCurrencyMinorUnitDigits } from "@/lib/currency";
 import { db } from "@/lib/prisma";
 import { PaymentCheckoutToast } from "@/components/dashboard/payment-checkout-toast";
@@ -39,9 +39,10 @@ export default async function PaymentsPage({
   searchParams: Promise<{ checkout?: string }>;
 }) {
   const params = await searchParams;
-  const session = await auth();
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) redirect("/login?callbackUrl=/dashboard/payments");
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?callbackUrl=/dashboard/payments");
+  const userId = user.id;
+  if (user.role === "SELLER" || user.role === "OPERATOR") redirect("/dashboard");
 
   const payments = await db.payment.findMany({
     where: { booking: { is: { userId } } },

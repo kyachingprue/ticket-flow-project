@@ -7,8 +7,8 @@ function getDatasourceUrl() {
 
   const url = new URL(configuredUrl);
   const poolSettings = [
-    ["connection_limit", "PRISMA_CONNECTION_LIMIT", "10"],
-    ["pool_timeout", "PRISMA_POOL_TIMEOUT", "20"]
+    ["connection_limit", "PRISMA_CONNECTION_LIMIT", "15"],
+    ["pool_timeout", "PRISMA_POOL_TIMEOUT", "30"]
   ] as const;
   for (const [parameter, environmentVariable, defaultValue] of poolSettings) {
     const environmentValue = process.env[environmentVariable]?.trim();

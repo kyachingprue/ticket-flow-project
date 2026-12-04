@@ -52,6 +52,7 @@ model User {
   accounts      Account[]
   sessions      Session[]
   bookings      Booking[]
+  operator      Operator?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 }
@@ -96,6 +97,8 @@ model Operator {
   slug         String   @unique
   logo         String?
   supportPhone String?
+  ownerId      String?  @unique
+  owner        User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   trips        Trip[]
   createdAt    DateTime @default(now())
 }

@@ -17,3 +17,14 @@ export function getCurrencyMinorUnitDigits(currency: string) {
 export function getCurrencyMinorUnitMultiplier(currency: string) {
   return 10 ** getCurrencyMinorUnitDigits(currency);
 }
+
+export function formatCurrencyMinorAmount(amount: number, currency: string) {
+  const code = currency.toUpperCase();
+  const fractionDigits = getCurrencyMinorUnitDigits(code);
+  return new Intl.NumberFormat("en-BD", {
+    style: "currency",
+    currency: code,
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits
+  }).format(amount / getCurrencyMinorUnitMultiplier(code));
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -117,8 +117,9 @@ function matchesDeparturePeriod(value: string, period: TripFilters["departurePer
   return hour >= 21 || hour < 5;
 }
 
-function TripCard({ trip }: { trip: TripResult }) {
+function TripCard({ trip, canPurchase }: { trip: TripResult; canPurchase: boolean }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { data: session, status: sessionStatus } = useSession();
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -141,6 +142,10 @@ function TripCard({ trip }: { trip: TripResult }) {
 
   async function beginCheckout(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!canPurchase) {
+      toast.error("Seller accounts can browse tickets but cannot purchase them.");
+      return;
+    }
     if (sessionStatus !== "authenticated" || !session?.user) {
       router.push("/login?callbackUrl=%2Fsearch");
       return;
@@ -183,6 +188,10 @@ function TripCard({ trip }: { trip: TripResult }) {
       }
       if (!response.ok) {
         const errorMessage = typeof payload.error === "string" ? payload.error : `Could not start checkout (HTTP ${response.status}).`;
+        if (response.status === 409) {
+          setSelectedSeats([]);
+          void queryClient.invalidateQueries({ queryKey: ["trips"] });
+        }
         throw new Error(errorMessage);
       }
       if (typeof payload.checkoutUrl !== "string") {
@@ -336,18 +345,22 @@ function TripCard({ trip }: { trip: TripResult }) {
               {detailsOpen ? "Hide details" : "Trip details"}
               <ArrowRight size={15} className={detailsOpen ? "rotate-90 transition-transform" : "transition-transform"} />
             </button>
-            <button
-              type="button"
-              className="btn btn-info btn-sm gap-2"
-              disabled={trip.availableSeats === 0 || trip.status !== "SCHEDULED"}
-              onClick={() => {
-                setPassengerName(session?.user?.name ?? "");
-                setPassengerEmail(session?.user?.email ?? "");
-                setBookingOpen(true);
-              }}
-            >
-              <CreditCard size={15} /> Book ticket
-            </button>
+            {canPurchase ? (
+              <button
+                type="button"
+                className="btn btn-info btn-sm gap-2"
+                disabled={trip.availableSeats === 0 || trip.status !== "SCHEDULED"}
+                onClick={() => {
+                  setPassengerName(session?.user?.name ?? "");
+                  setPassengerEmail(session?.user?.email ?? "");
+                  setBookingOpen(true);
+                }}
+              >
+                <CreditCard size={15} /> Book ticket
+              </button>
+            ) : (
+              <span className="badge badge-ghost px-3 py-3">Browse only</span>
+            )}
           </div>
         </div>
       </div>
@@ -379,12 +392,16 @@ export function TripSearchResults({
   initialFrom,
   initialTo,
   date,
-  dashboardMode = false
+  dashboardMode = false,
+  canPurchase = true,
+  searchAction
 }: {
   initialFrom: string;
   initialTo: string;
   date: string;
   dashboardMode?: boolean;
+  canPurchase?: boolean;
+  searchAction?: string;
 }) {
   const [from, setFrom] = useState(initialFrom || (dashboardMode ? "" : "Dhaka"));
   const [to, setTo] = useState(initialTo || (dashboardMode ? "" : "Chattogram"));
@@ -446,6 +463,7 @@ export function TripSearchResults({
   }
 
   const ResultsContainer = dashboardMode ? "div" : "main";
+  const searchFormAction = searchAction ?? (dashboardMode ? "/dashboard/tickets" : "/search");
 
   return (
     <>
@@ -454,9 +472,9 @@ export function TripSearchResults({
           <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-bold uppercase tracking-[.16em] text-primary">
             <BusFront size={14} /> {dashboardMode ? "Ticket marketplace" : "Find your journey"}
           </p>
-          <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{dashboardMode ? "Find tickets for your next trip." : "Find the right bus for you."}</h1>
-          {dashboardMode && <p className="mt-2 max-w-2xl text-sm leading-6 text-base-content/60">Browse upcoming trips from every operator, then narrow the list by route, date, fare, and availability.</p>}
-          <form action={dashboardMode ? "/dashboard/tickets" : "/search"} method="get" className="mt-7 w-full rounded-3xl border border-base-300/80 bg-base-100/95 p-4 shadow-xl shadow-primary/5 sm:p-5 lg:p-6">
+          <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{dashboardMode ? canPurchase ? "Find tickets for your next trip." : "Browse available bus tickets." : "Find the right bus for you."}</h1>
+          {dashboardMode && <p className="mt-2 max-w-2xl text-sm leading-6 text-base-content/60">{canPurchase ? "Browse upcoming trips from every operator, then narrow the list by route, date, fare, and availability." : "Operator and seller accounts can compare routes and availability, but ticket purchases are disabled."}</p>}
+          <form action={searchFormAction} method="get" className="mt-7 w-full rounded-3xl border border-base-300/80 bg-base-100/95 p-4 shadow-xl shadow-primary/5 sm:p-5 lg:p-6">
             <datalist id="bangladesh-cities">{cities.map((city) => <option key={city} value={city} />)}</datalist>
             <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1fr)_auto]">
               <label className="form-control gap-2">
@@ -498,6 +516,12 @@ export function TripSearchResults({
           </form>
         </div>
       </section>
+
+      {!canPurchase && (
+        <p role="status" className="mx-4 mt-4 rounded-2xl border border-info/25 bg-info/10 px-4 py-3 text-sm text-base-content/70 sm:mx-6 lg:mx-10 xl:mx-14">
+          Seller browsing mode: you can compare routes and availability, but ticket purchases are disabled.
+        </p>
+      )}
 
       <ResultsContainer
         className={dashboardMode
@@ -658,14 +682,16 @@ export function TripSearchResults({
                 aria-label="Trip results"
               >
                 {query.isFetching && <p className="text-xs text-base-content/50">Refreshing trip availability…</p>}
-                {filteredTrips.map((trip) => <TripCard key={trip.id} trip={trip} />)}
+                {filteredTrips.map((trip) => <TripCard key={trip.id} trip={trip} canPurchase={canPurchase} />)}
               </div>
             )}
           </section>
         </div>
         <p className="mt-8 flex items-start gap-2 text-xs leading-5 text-base-content/45">
           <CheckCircle2 className="mt-0.5 shrink-0" size={15} />
-          Trip and seat availability come from TicketFlow. Payments use Stripe Checkout; tickets are confirmed only after payment verification.
+          {canPurchase
+            ? "Trip and seat availability come from TicketFlow. Payments use Stripe Checkout; tickets are confirmed only after payment verification."
+            : "Trip and seat availability are shown for browsing only. Seller accounts cannot purchase tickets."}
         </p>
       </ResultsContainer>
     </>

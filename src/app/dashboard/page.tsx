@@ -5,17 +5,24 @@ import {
   BriefcaseBusiness,
   BusFront,
   CalendarCheck,
+  ChartNoAxesCombined,
   CircleDollarSign,
   CreditCard,
   Search,
-  Settings2,
+  Plus,
+  Clock3,
   UserRound,
   Ticket,
-  TrendingUp
+  TicketCheck,
+  TrendingUp,
+  Users
 } from "lucide-react";
 import { BookingStatus, Prisma } from "@prisma/client";
-import { auth } from "@/auth";
+import { SellerSalesChart, type SellerMonthlySales } from "@/components/dashboard/seller-sales-chart";
+import { formatCurrencyMinorAmount, getCurrencyMinorUnitMultiplier } from "@/lib/currency";
+import { getCurrentUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
+import { operatorWorkspaceSlugs, type OperatorWorkspaceRole } from "@/lib/operator-workspace";
 import { money } from "@/lib/utils";
 
 function formatDate(value: Date) {
@@ -32,62 +39,243 @@ function isDatabaseConnectionError(error: unknown) {
   return ["P1001", "P1002", "P1008", "P1017", "P2024"].includes(String(error.code));
 }
 
-function SellerDashboardOverview({ name }: { name: string }) {
-  const quickLinks = [
-    { href: "/dashboard/profile", label: "Seller profile", description: "Update your account and contact details.", icon: Settings2 },
-    { href: "/dashboard/tickets", label: "Find tickets", description: "Browse available bus routes and schedules.", icon: Search },
-    { href: "/dashboard/bookings", label: "My bookings", description: "Review tickets booked with your account.", icon: Ticket }
+async function OperatorDashboardOverview({
+  name,
+  userId,
+  role
+}: {
+  name: string;
+  userId: string;
+  role: OperatorWorkspaceRole;
+}) {
+  const isSeller = role === "SELLER";
+  const workspaceLabel = isSeller ? "Seller" : "Operator";
+  const tripsHref = isSeller ? "/dashboard/seller/tickets" : "/dashboard/operator/trips";
+  const now = new Date();
+  const chartStart = new Date(now.getFullYear(), now.getMonth() - 5, 1);
+  const months = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+    return {
+      year: date.getFullYear(),
+      monthNumber: date.getMonth(),
+      month: new Intl.DateTimeFormat("en-BD", { month: "short" }).format(date),
+      revenue: 0
+    };
+  });
+  const operatorSlugs = operatorWorkspaceSlugs(userId, role);
+  const [tripCount, upcomingTrips, bookingStats, paidPayments, recentBookings, platformUserStats] = await Promise.all([
+    db.trip.count({ where: { operator: { is: { slug: { in: operatorSlugs } } } } }),
+    db.trip.findMany({
+      where: {
+        operator: { is: { slug: { in: operatorSlugs } } },
+        status: { in: ["SCHEDULED", "BOARDING"] },
+        departureAt: { gte: now }
+      },
+      include: {
+        route: { select: { origin: true, destination: true } },
+        bookings: { where: { status: "CONFIRMED" }, select: { seatNumbers: true } }
+      },
+      orderBy: { departureAt: "asc" },
+      take: 4
+    }),
+    db.booking.groupBy({
+      by: ["status"],
+      where: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
+      _count: { _all: true }
+    }),
+    db.payment.findMany({
+      where: {
+        status: "SUCCEEDED",
+        booking: { is: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } } }
+      },
+      select: { amount: true, currency: true, paidAt: true }
+    }),
+    db.booking.findMany({
+      where: { trip: { is: { operator: { is: { slug: { in: operatorSlugs } } } } } },
+      include: { trip: { include: { route: { select: { origin: true, destination: true } } } } },
+      orderBy: { createdAt: "desc" },
+      take: 5
+    }),
+    role === "OPERATOR"
+      ? db.user.groupBy({ by: ["role"], _count: { _all: true } })
+      : Promise.resolve([])
+  ]);
+  const revenueByCurrency = new Map<string, number>();
+  for (const payment of paidPayments) {
+    const currency = payment.currency.toUpperCase();
+    revenueByCurrency.set(currency, (revenueByCurrency.get(currency) ?? 0) + payment.amount);
+  }
+  const revenueSummary = Array.from(revenueByCurrency, ([currency, amount]) => formatCurrencyMinorAmount(amount, currency));
+  const revenueValue = revenueSummary.length > 1
+    ? "Multiple"
+    : revenueSummary[0] ?? formatCurrencyMinorAmount(0, "BDT");
+  const chartCurrency = paidPayments[0]?.currency ?? "bdt";
+  for (const payment of paidPayments) {
+    if (
+      !payment.paidAt ||
+      payment.paidAt < chartStart ||
+      payment.currency.toUpperCase() !== chartCurrency.toUpperCase()
+    ) continue;
+    const month = months.find((item) => item.year === payment.paidAt!.getFullYear() && item.monthNumber === payment.paidAt!.getMonth());
+    if (month) month.revenue += payment.amount / getCurrencyMinorUnitMultiplier(payment.currency);
+  }
+  const monthlySales: SellerMonthlySales[] = months.map(({ month, revenue }) => ({ month, revenue: Math.round(revenue) }));
+  const confirmedBookings = bookingStats.find((group) => group.status === BookingStatus.CONFIRMED)?._count._all ?? 0;
+  const pendingBookings = bookingStats.find((group) => group.status === BookingStatus.PENDING)?._count._all ?? 0;
+  const platformUserCount = platformUserStats.reduce((total, group) => total + group._count._all, 0);
+  const platformRoleCount = (userRole: string) =>
+    platformUserStats.find((group) => group.role === userRole)?._count._all ?? 0;
+  const metrics = [
+    {
+      label: "Paid revenue",
+      value: revenueValue,
+      icon: CircleDollarSign,
+      tone: "text-success bg-success/10",
+      detail: revenueSummary.length > 1 ? revenueSummary.join(" · ") : "Successfully settled"
+    },
+    { label: "Confirmed bookings", value: confirmedBookings.toLocaleString("en-BD"), icon: TicketCheck, tone: "text-primary bg-primary/10", detail: "Paid and confirmed tickets" },
+    { label: "Trip inventory", value: tripCount.toLocaleString("en-BD"), icon: BusFront, tone: "text-secondary bg-secondary/10", detail: "Trips created by your workspace" },
+    { label: "Pending bookings", value: pendingBookings.toLocaleString("en-BD"), icon: Clock3, tone: "text-warning bg-warning/10", detail: "Awaiting confirmation" },
+    ...(role === "OPERATOR" ? [{
+      label: "Platform accounts",
+      value: platformUserCount.toLocaleString("en-BD"),
+      icon: Users,
+      tone: "text-info bg-info/10",
+      detail: `${platformRoleCount("PASSENGER")} passengers · ${platformRoleCount("SELLER")} sellers · ${platformRoleCount("OPERATOR")} operators · ${platformRoleCount("ADMIN")} admins`
+    }] : [])
   ];
 
   return (
     <div className="mx-auto max-w-7xl">
-      <section className="overflow-hidden rounded-3xl border border-secondary/20 bg-base-100 shadow-sm">
-        <div className="bg-linear-to-br from-secondary/15 via-base-100 to-primary/10 p-6 sm:p-9">
-          <span className="inline-flex items-center gap-2 rounded-full bg-secondary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-secondary">
-            <BriefcaseBusiness size={15} /> Seller workspace
-          </span>
-          <h1 className="mt-5 text-3xl font-black tracking-tight sm:text-4xl">Welcome, {name}</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-base-content/60 sm:text-base">
-            Your dashboard is set up for a seller account. Use these shortcuts to manage your profile and access the current TicketFlow services.
-          </p>
+      <section className="relative isolate overflow-hidden rounded-3xl border border-primary/20 bg-base-100 shadow-sm">
+        <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-primary/10 via-base-100 to-secondary/10" />
+        <div aria-hidden="true" className="absolute -right-10 -top-20 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-6 p-6 sm:p-9">
+          <div className="max-w-2xl">
+            <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-primary">
+              <BriefcaseBusiness size={15} /> {workspaceLabel} workspace
+            </span>
+            <h1 className="mt-5 text-3xl font-black tracking-tight sm:text-4xl">Good day, {name}</h1>
+            <p className="mt-3 text-sm leading-6 text-base-content/60 sm:text-base">
+              Your operations at a glance. Manage your routes, follow paid sales, and keep every trip moving.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/dashboard/reports" className="btn btn-ghost gap-2"><ChartNoAxesCombined size={17} /> View reports</Link>
+            <Link href={tripsHref} className="btn btn-primary gap-2"><Plus size={17} /> Create a trip</Link>
+          </div>
         </div>
       </section>
 
-      <section className="mt-7">
-        <div>
-          <p className="text-sm font-semibold text-secondary">Workspace shortcuts</p>
-          <h2 className="mt-1 text-2xl font-black">What would you like to do?</h2>
-        </div>
-        <div className="mt-4 grid gap-4 md:grid-cols-3">
-          {quickLinks.map(({ href, label, description, icon: Icon }) => (
-            <Link key={href} href={href} className="group rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-secondary/40 hover:shadow-md">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary/10 text-secondary"><Icon size={20} /></span>
-              <h3 className="mt-4 font-bold">{label}</h3>
-              <p className="mt-1 text-sm leading-5 text-base-content/55">{description}</p>
-              <span className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-secondary">
-                Open <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" />
-              </span>
-            </Link>
-          ))}
-        </div>
+      <section aria-label={`${workspaceLabel} business metrics`} className={`mt-6 grid gap-4 sm:grid-cols-2 ${metrics.length > 4 ? "2xl:grid-cols-5" : "2xl:grid-cols-4"}`}>
+        {metrics.map(({ label, value, icon: Icon, tone, detail }) => (
+          <article key={label} className="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-medium text-base-content/60">{label}</p>
+              <span className={`rounded-xl p-2.5 ${tone}`}><Icon size={20} /></span>
+            </div>
+            <p className="mt-4 text-3xl font-black tracking-tight">{value}</p>
+            <p className="mt-1 text-xs text-base-content/45">{detail}</p>
+          </article>
+        ))}
       </section>
 
-      <div role="status" className="alert mt-6 border border-base-300 bg-base-100 text-sm text-base-content/65">
-        Seller-specific trip and sales management isn’t enabled yet. This view currently provides a separate seller layout and access to existing account services.
+      <div className="mt-6 grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)]">
+        <section className="min-w-0 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">Revenue overview</p>
+              <h2 className="mt-1 text-xl font-black">Paid ticket sales</h2>
+            </div>
+            <Link href="/dashboard/reports" className="btn btn-ghost btn-sm gap-2">Full report <ArrowRight size={15} /></Link>
+          </div>
+          <p className="mt-2 text-xs text-base-content/50">{chartCurrency.toUpperCase()} · last six months</p>
+          <div className="mt-4"><SellerSalesChart data={monthlySales} /></div>
+        </section>
+
+        <section className="rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-sm font-semibold text-primary">Next departures</p>
+              <h2 className="mt-1 text-xl font-black">Upcoming trips</h2>
+            </div>
+            <Link href={tripsHref} className="btn btn-ghost btn-sm gap-1" aria-label="Manage trip inventory"><ArrowRight size={16} /></Link>
+          </div>
+          {upcomingTrips.length === 0 ? (
+            <div className="mt-5 rounded-2xl border border-dashed border-base-300 px-4 py-8 text-center">
+              <BusFront className="mx-auto text-base-content/35" size={24} />
+              <p className="mt-3 text-sm font-semibold">No trips on the schedule</p>
+              <Link href={tripsHref} className="btn btn-primary btn-sm mt-4">Add your first trip</Link>
+            </div>
+          ) : (
+            <ul className="mt-4 divide-y divide-base-300">
+              {upcomingTrips.map((trip) => {
+                const sold = trip.bookings.reduce((count, booking) => count + booking.seatNumbers.length, 0);
+                return (
+                  <li key={trip.id} className="py-4 first:pt-1 last:pb-0">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold">{trip.route.origin} <ArrowRight className="mx-1 inline" size={13} /> {trip.route.destination}</p>
+                        <p className="mt-1 truncate text-xs text-base-content/50">{trip.busName} · {formatDate(trip.departureAt)}</p>
+                      </div>
+                      <span className="shrink-0 rounded-lg bg-primary/10 px-2.5 py-1.5 text-xs font-bold text-primary">{trip.totalSeats - sold} open</span>
+                    </div>
+                    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-base-200">
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round((sold / trip.totalSeats) * 100))}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
+
+      <section className="mt-6 rounded-2xl border border-base-300 bg-base-100 p-5 shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-sm font-semibold text-primary">Latest activity</p>
+            <h2 className="mt-1 text-xl font-black">Recent bookings</h2>
+          </div>
+          <Link href="/dashboard/reports" className="btn btn-ghost btn-sm gap-2">Open reports <ArrowRight size={15} /></Link>
+        </div>
+        {recentBookings.length === 0 ? (
+          <div className="mt-5 rounded-2xl border border-dashed border-base-300 px-5 py-8 text-center text-sm text-base-content/55">
+            New bookings will appear here after customers reserve a seat on your trips.
+          </div>
+        ) : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="table table-zebra">
+              <thead><tr><th>Booking reference</th><th>Route</th><th>Booked</th><th>Status</th></tr></thead>
+              <tbody>
+                {recentBookings.map((booking) => (
+                  <tr key={booking.id}>
+                    <td className="font-mono text-xs font-semibold">{booking.bookingCode}</td>
+                    <td>{booking.trip.route.origin} <ArrowRight className="mx-1 inline" size={13} /> {booking.trip.route.destination}</td>
+                    <td className="whitespace-nowrap">{formatDate(booking.createdAt)}</td>
+                    <td><span className={`badge ${booking.status === BookingStatus.CONFIRMED ? "badge-success" : booking.status === BookingStatus.PENDING ? "badge-warning" : "badge-ghost"}`}>{booking.status.toLowerCase()}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
 export default async function DashboardPage() {
-  const session = await auth();
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) redirect("/login?callbackUrl=/dashboard");
-  if ((session?.user as { role?: string } | undefined)?.role === "SELLER") {
-    const name = session?.user?.name?.trim() || session?.user?.email?.split("@")[0] || "Seller";
-    return <SellerDashboardOverview name={name} />;
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?callbackUrl=/dashboard");
+  const userId = user.id;
+  const role = user.role;
+  if (role === "ADMIN") redirect("/dashboard/admin");
+  if (role === "SELLER" || role === "OPERATOR") {
+    const name = user.name?.trim() || user.email?.split("@")[0] || (role === "SELLER" ? "Seller" : "Operator");
+    return <OperatorDashboardOverview name={name} userId={userId} role={role} />;
   }
-  const name = session?.user?.name?.trim() || session?.user?.email?.split("@")[0] || "Traveler";
+  const name = user.name?.trim() || user.email?.split("@")[0] || "Traveler";
 
   const now = new Date();
   const upcomingWhere: Prisma.BookingWhereInput = {

@@ -5,11 +5,11 @@ A Next.js App Router / TypeScript starter tailored for a Bangladesh intercity bu
 ## Included roles
 
 - `PASSENGER`: search trips, reserve seats, view own tickets.
-- `SELLER`: create/manage ticket sales and passenger bookings (add scoped seller APIs).
+- `SELLER`: create bus trips, manage seller-owned inventory, and review scoped sales and payment reports.
 - `OPERATOR`: manage fleet, schedules, seat inventory and operator analytics.
 - `ADMIN`: manage users, operators, routes, commissions and platform reports.
 
-The dashboard currently shows authenticated account metrics and role labels. Enforce each role at every server action/API endpoint before enabling operator/admin mutations.
+The dashboard provides separate passenger, seller, and operator workspaces. Seller and operator trips, bookings, notifications, and reports are scoped to their workspace; operator accounts use dedicated route/schedule and passenger-booking pages. Admin management workflows are not enabled.
 
 ## Setup
 
@@ -27,13 +27,22 @@ Open `http://localhost:3000`.
 ## Required external setup
 
 ### Neon PostgreSQL
-Create a Neon project and use its pooled connection string for `DATABASE_URL`; keep `sslmode=require`. Prisma defaults to a pool of 10 connections and a 20-second pool wait. Set `PRISMA_CONNECTION_LIMIT` or `PRISMA_POOL_TIMEOUT` to tune these values for your database plan; existing connection-string parameters are preserved unless the matching environment variable is set.
+Create a Neon project and use its pooled connection string for `DATABASE_URL`; keep `sslmode=require`. Prisma defaults to a pool of 15 connections and a 30-second pool wait. Set `PRISMA_CONNECTION_LIMIT` or `PRISMA_POOL_TIMEOUT` to tune these values for your database plan; existing connection-string parameters are preserved unless the matching environment variable is set.
 
 ### Auth.js Google OAuth
 Create OAuth credentials in Google Cloud Console. Add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI (and the matching production callback URL when deployed). Set `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and generate `AUTH_SECRET`. The login page supports email/password registration and sign-in as well as Google OAuth; sessions use JWTs.
 
 ### Passenger dashboard and profile images
 Authenticated users are sent to a protected passenger dashboard with account-scoped booking history, payment history, profile settings, and recent booking activity. Apply the profile-address and payment migrations locally with `npm run db:migrate` or to a hosted database with `npx prisma migrate deploy` before using these features. To enable profile-photo uploads, create an ImgBB API key and set the server-only `IMGBB_API_KEY` environment variable; uploads accept JPG, PNG, and WebP files up to 5 MB.
+
+### Seller workspace
+Seller accounts can browse available trips without purchasing, publish scheduled bus trips from **Ticket inventory**, and review their own bookings, payment activity, six-month revenue chart, and CSV reports. Seller queries use an opaque, deterministic operator slug scoped to the signed-in seller; legacy seller slugs are also recognized. The schema includes an optional `Operator.ownerId` relation, with an additive migration to keep the database schema aligned. Seller access requires an account whose role is assigned as `SELLER`; public registration does not let users assign their own role.
+
+### Operator workspace
+Operator accounts get a dedicated operations overview, **Find tickets** for read-only availability and operator/company details, **Routes & schedules** for publishing trip inventory, **Trip bookings** for seat demand without passenger contact details, scoped sales reports, and aggregate platform account counts by role (no IDs or personal details). Operator data uses a deterministic workspace slug with legacy-slug compatibility. Operator accounts, like sellers, cannot purchase tickets; checkout enforces this against the current database role.
+
+### Admin workspace
+Accounts assigned the `ADMIN` role have a platform overview, paginated account and booking directories, operator management views, all-trip editing and safe deletion for trips without booking history, and a Recharts analytics workspace. Administrators can promote non-admin accounts to passenger, seller, or operator, but admin accounts cannot be changed or assigned through this interface. Admin pages and write APIs verify the account role against the database and do not expose credentials or payment card data.
 
 ### Firebase
 Create a Firebase web app and enable Google provider under Authentication. Add the `NEXT_PUBLIC_FIREBASE_*` values. Firebase client initialization is included; the current login uses Auth.js Google provider directly. If Firebase must be the identity broker, verify Firebase ID tokens server-side before creating your own session; do not trust client-supplied user IDs.
@@ -64,8 +73,8 @@ Stripe account availability is country-specific; Bangladesh is not currently lis
 This is a runnable foundation, not a fully audited commercial ticketing system. Before going live:
 
 - Complete payment operations such as refunds, reconciliation, monitoring and dispute handling. Do not mark paid until Stripe confirms payment.
-- Replace demo inventory with operator-managed trips and real seat maps.
-- Add atomic seat holds with expiry. The current transaction checks existing reservations, but production concurrency should use a dedicated seat-inventory/unique-seat model and robust retry handling.
+- Replace seeded demo inventory with verified operator-managed trips and real seat maps.
+- Checkout atomically holds requested seats with expiry and serializes reservations per trip. At larger scale, evaluate a dedicated seat-inventory/unique-seat model and robust transaction retry handling.
 - Add password reset, phone verification, passenger booking history, PDF/QR ticket, cancellation/refund rules and boarding pass.
 - Add role/tenant-scoped authorization to every API and dashboard action. Never allow a client to set its own role.
 - Add rate limiting, audit logs, CSRF/origin protections, monitoring, backups and privacy/retention policy.

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { BookingStatus, PaymentStatus, Prisma } from "@prisma/client";
+import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/auth";
+import { getCurrentUser } from "@/lib/current-user";
 import { db } from "@/lib/prisma";
 import { getCurrencyMinorUnitMultiplier } from "@/lib/currency";
 import { getStripe, getStripeCurrency } from "@/lib/stripe";
@@ -31,9 +32,11 @@ function getAppBaseUrl() {
 }
 
 export async function POST(request: Request) {
-  const session = await auth();
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) return NextResponse.json({ error: "Sign in before booking a ticket." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Sign in before booking a ticket." }, { status: 401 });
+  if (user.role === "SELLER" || user.role === "OPERATOR") {
+    return NextResponse.json({ error: "Seller and operator accounts can browse tickets but cannot purchase them." }, { status: 403 });
+  }
 
   if (!process.env.STRIPE_SECRET_KEY?.trim()) {
     return NextResponse.json({ error: "Stripe Checkout is not configured. Add STRIPE_SECRET_KEY to the server environment." }, { status: 503 });
@@ -64,14 +67,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Stripe Checkout configuration is invalid. Check the server payment settings." }, { status: 503 });
   }
 
-  const now = new Date();
   const expiresAt = new Date(Date.now() + 35 * 60 * 1000);
   const stripeExpiresAt = Math.floor(expiresAt.getTime() / 1000);
   const currencyMultiplier = getCurrencyMinorUnitMultiplier(currency);
 
   let booking: Awaited<ReturnType<typeof reserveBooking>>;
   try {
-    booking = await reserveBooking(parsed.data, userId, currency, expiresAt, now);
+    booking = await reserveBooking(parsed.data, user.id, currency, expiresAt);
   } catch (error) {
     if (error instanceof Error && error.message === "TRIP_UNAVAILABLE") {
       return NextResponse.json({ error: "This trip is no longer available for booking." }, { status: 404 });
@@ -104,7 +106,8 @@ export async function POST(request: Request) {
 
   const { payment } = booking;
   if (!payment) throw new Error("Checkout booking was created without its payment record.");
-  const metadata = { bookingId: booking.id, paymentId: payment.id, userId };
+  revalidateTag("trips", { expire: 0 });
+  const metadata = { bookingId: booking.id, paymentId: payment.id, userId: user.id };
   let checkoutSession: Awaited<ReturnType<typeof stripe.checkout.sessions.create>>;
   try {
     checkoutSession = await stripe.checkout.sessions.create({
@@ -160,10 +163,15 @@ async function reserveBooking(
   input: z.infer<typeof checkoutSchema>,
   userId: string,
   currency: string,
-  expiresAt: Date,
-  now: Date
+  expiresAt: Date
 ) {
   return db.$transaction(async (tx) => {
+    const lockedTrips = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "Trip" WHERE "id" = ${input.tripId} FOR UPDATE
+    `;
+    if (lockedTrips.length === 0) throw new Error("TRIP_UNAVAILABLE");
+
+    const now = new Date();
     const trip = await tx.trip.findUnique({
       where: { id: input.tripId },
       include: { route: true, operator: true }
@@ -216,7 +224,7 @@ async function reserveBooking(
       include: { payment: true, trip: { include: { route: true, operator: true } } }
     });
   }, {
-    isolationLevel: "Serializable",
+    isolationLevel: "ReadCommitted",
     maxWait: 10_000,
     timeout: 20_000
   });
@@ -233,4 +241,5 @@ async function cancelPendingBooking(bookingId: string, paymentId: string) {
       data: { status: PaymentStatus.FAILED, checkoutUrl: null, expiresAt: null }
     })
   ]);
+  revalidateTag("trips", { expire: 0 });
 }

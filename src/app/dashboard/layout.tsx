@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/prisma";
+import { operatorWorkspaceSlugs } from "@/lib/operator-workspace";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 
 export default async function DashboardLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -14,8 +15,11 @@ export default async function DashboardLayout({ children }: Readonly<{ children:
   });
   if (!user) redirect("/login");
 
+  const operatorRole = user.role === "SELLER" || user.role === "OPERATOR" ? user.role : null;
   const recentBookings = await db.booking.findMany({
-    where: { userId: user.id },
+    where: operatorRole
+      ? { trip: { is: { operator: { is: { slug: { in: operatorWorkspaceSlugs(user.id, operatorRole) } } } } } }
+      : user.role === "ADMIN" ? {} : { userId: user.id },
     orderBy: { createdAt: "desc" },
     take: 10,
     select: {

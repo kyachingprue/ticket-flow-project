@@ -13,8 +13,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  FileBarChart,
+  Route,
   Search,
+  ShieldCheck,
   Store,
+  TicketPlus,
+  UsersRound,
   UserRound,
   X
 } from "lucide-react";
@@ -48,10 +53,29 @@ const passengerNavigation = [
 
 const sellerNavigation = [
   { href: "/dashboard", label: "Seller overview", icon: Store },
-  { href: "/dashboard/tickets", label: "Find tickets", icon: Search },
-  { href: "/dashboard/bookings", label: "My bookings", icon: CalendarCheck },
-  { href: "/dashboard/payments", label: "Payments", icon: CreditCard },
+  { href: "/dashboard/tickets", label: "Browse tickets", icon: Search },
+  { href: "/dashboard/seller/tickets", label: "Ticket inventory", icon: TicketPlus },
+  { href: "/dashboard/reports", label: "Sales & reports", icon: FileBarChart },
   { href: "/dashboard/profile", label: "Profile settings", icon: UserRound }
+];
+
+const operatorNavigation = [
+  { href: "/dashboard", label: "Operations overview", icon: LayoutDashboard },
+  { href: "/dashboard/operator/tickets", label: "Find tickets", icon: Search },
+  { href: "/dashboard/operator/trips", label: "Routes & schedules", icon: Route },
+  { href: "/dashboard/operator/bookings", label: "Trip bookings", icon: CalendarCheck },
+  { href: "/dashboard/reports", label: "Sales & reports", icon: FileBarChart },
+  { href: "/dashboard/profile", label: "Account settings", icon: UserRound }
+];
+
+const adminNavigation = [
+  { href: "/dashboard/admin", label: "Overview", icon: LayoutDashboard },
+  { href: "/dashboard/admin/analytics", label: "Analytics", icon: FileBarChart },
+  { href: "/dashboard/admin/users", label: "People", icon: UsersRound },
+  { href: "/dashboard/admin/bookings", label: "Bookings", icon: CalendarCheck },
+  { href: "/dashboard/admin/operators", label: "Operators", icon: BusFront },
+  { href: "/dashboard/admin/tickets", label: "All tickets", icon: TicketPlus },
+  { href: "/dashboard/admin/profile", label: "Admin profile", icon: UserRound }
 ];
 
 function initials(user: DashboardUser) {
@@ -120,7 +144,15 @@ function readSeenNotificationValue(storageKey: string) {
   }
 }
 
-function NotificationMenu({ bookings, userId }: { bookings: RecentBooking[]; userId: string }) {
+function NotificationMenu({
+  bookings,
+  userId,
+  viewHref
+}: {
+  bookings: RecentBooking[];
+  userId: string;
+  viewHref: string;
+}) {
   const [open, setOpen] = useState(false);
   const storageKey = `routepro:dashboard:seen-notifications:${userId}`;
   const savedSeenIds = useSyncExternalStore(
@@ -242,8 +274,12 @@ function NotificationMenu({ bookings, userId }: { bookings: RecentBooking[]; use
               })}
             </ul>
           )}
-          <Link href="/dashboard/bookings" onClick={() => setOpen(false)} className="btn btn-ghost btn-sm m-3 w-[calc(100%-1.5rem)]">
-            View bookings
+          <Link href={viewHref} onClick={() => setOpen(false)} className="btn btn-ghost btn-sm m-3 w-[calc(100%-1.5rem)]">
+            {viewHref === "/dashboard/reports"
+              ? "View sales reports"
+              : viewHref === "/dashboard/admin/bookings"
+                ? "View platform bookings"
+                : "View bookings"}
           </Link>
         </div>
       )}
@@ -264,7 +300,11 @@ export function DashboardShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const displayName = user.name?.trim() || user.email?.split("@")[0] || "Traveler";
   const isSeller = user.role === "SELLER";
-  const navigation = isSeller ? sellerNavigation : passengerNavigation;
+  const isOperator = user.role === "OPERATOR";
+  const isAdmin = user.role === "ADMIN";
+  const workspaceLabel = isAdmin ? "Admin console" : isSeller ? "Seller workspace" : isOperator ? "Operator workspace" : "Passenger workspace";
+  const navigation = isAdmin ? adminNavigation : isSeller ? sellerNavigation : isOperator ? operatorNavigation : passengerNavigation;
+  const profileHref = isAdmin ? "/dashboard/admin/profile" : "/dashboard/profile";
 
   function closeMobileNavigation() {
     setMobileNavOpen(false);
@@ -287,8 +327,8 @@ export function DashboardShell({
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-base-300 px-5">
           <Link href="/" className="flex items-center gap-2 text-xl font-black tracking-tight" onClick={closeMobileNavigation}>
-            <span className={`rounded-xl p-2 text-primary-content ${isSeller ? "bg-secondary" : "bg-primary"}`}>
-              {isSeller ? <Store size={20} /> : <BusFront size={20} />}
+            <span className={`rounded-xl p-2 text-primary-content ${isSeller ? "bg-secondary" : isAdmin ? "bg-neutral" : "bg-primary"}`}>
+              {isSeller ? <Store size={20} /> : isAdmin ? <ShieldCheck size={20} /> : <BusFront size={20} />}
             </span>
             Ticket<span className="text-primary">Flow</span>
           </Link>
@@ -299,13 +339,11 @@ export function DashboardShell({
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
           <p className="px-3 pb-3 pt-2 text-[11px] font-bold uppercase tracking-[.18em] text-base-content/45">
-            {isSeller ? "Seller workspace" : "Passenger workspace"}
+            {workspaceLabel}
           </p>
           <nav aria-label="Dashboard pages" className="space-y-1">
             {navigation.map(({ href, label, icon: Icon }) => {
-              const active = href === "/dashboard"
-                ? pathname === href
-                : pathname === href || pathname.startsWith(`${href}/`);
+              const active = pathname === href;
               return (
                 <Link
                   key={href}
@@ -324,7 +362,7 @@ export function DashboardShell({
 
         <div className="shrink-0 border-t border-base-300 p-4">
           <Link
-            href="/dashboard/profile"
+            href={profileHref}
             onClick={closeMobileNavigation}
             className="flex min-w-0 items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-base-200"
           >
@@ -352,15 +390,19 @@ export function DashboardShell({
               <Menu size={21} />
             </button>
             <div className="min-w-0">
-              <p className="truncate text-sm text-base-content/55">{isSeller ? "Seller workspace" : "Welcome back,"}</p>
+              <p className="truncate text-sm text-base-content/55">{isAdmin ? "Platform administration" : isSeller ? "Seller workspace" : isOperator ? "Operator workspace" : "Welcome back,"}</p>
               <p className="truncate font-bold">{displayName}</p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-            <NotificationMenu bookings={recentBookings} userId={user.id} />
+            <NotificationMenu
+              bookings={recentBookings}
+              userId={user.id}
+              viewHref={isAdmin ? "/dashboard/admin/bookings" : isSeller || isOperator ? "/dashboard/reports" : "/dashboard/bookings"}
+            />
             <ThemeToggle />
-            <Link href="/dashboard/profile" className="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 p-1 pr-2 transition-colors hover:bg-base-200 sm:pr-3">
+            <Link href={profileHref} className="flex items-center gap-2 rounded-full border border-base-300 bg-base-100 p-1 pr-2 transition-colors hover:bg-base-200 sm:pr-3">
               <Avatar user={user} size="h-9 w-9" />
               <span className="hidden max-w-32 truncate text-sm font-semibold sm:block">{displayName}</span>
             </Link>

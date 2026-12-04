@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
 import { TripSearchResults } from "@/components/trip-search-results";
+import { getCurrentUser } from "@/lib/current-user";
 
 export const metadata: Metadata = {
   title: "Find tickets | TicketFlow",
@@ -13,9 +13,9 @@ export default async function DashboardTicketsPage({
 }: {
   searchParams: Promise<{ from?: string; to?: string; date?: string }>;
 }) {
-  const session = await auth();
-  const userId = (session?.user as { id?: string } | undefined)?.id;
-  if (!userId) redirect("/login?callbackUrl=/dashboard/tickets");
+  const user = await getCurrentUser();
+  if (!user) redirect("/login?callbackUrl=/dashboard/tickets");
+  if (user.role === "OPERATOR") redirect("/dashboard");
 
   const params = await searchParams;
   const initialFrom = params.from ?? "";
@@ -28,6 +28,7 @@ export default async function DashboardTicketsPage({
       initialFrom={initialFrom}
       initialTo={initialTo}
       date={date}
+      canPurchase={user.role !== "SELLER"}
       dashboardMode
     />
   );
