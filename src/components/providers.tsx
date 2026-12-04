@@ -4,12 +4,14 @@ import { SessionProvider } from "next-auth/react";
 import { useState } from "react";
 import { Toaster } from "react-hot-toast";
 import { ThemeProvider } from "@/components/theme-provider";
+import { InteractionSounds } from "@/components/interaction-sounds";
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }));
   return <ThemeProvider>
     <SessionProvider>
       <QueryClientProvider client={client}>
         {children}
+        <InteractionSounds />
         <Toaster
           position="top-right"
           toastOptions={{

@@ -44,6 +44,9 @@ Operator accounts get a dedicated operations overview, **Find tickets** for read
 ### Admin workspace
 Accounts assigned the `ADMIN` role have a platform overview, paginated account and booking directories, operator management views, all-trip editing and safe deletion for trips without booking history, and a Recharts analytics workspace. Administrators can promote non-admin accounts to passenger, seller, or operator, but admin accounts cannot be changed or assigned through this interface. Admin pages and write APIs verify the account role against the database and do not expose credentials or payment card data.
 
+### Interaction sounds
+Short synthesized click sounds are available for buttons and navigation links throughout the site. They are off by default; visitors can enable or disable them with the floating sound control. The preference is saved in their browser.
+
 ### Firebase
 Create a Firebase web app and enable Google provider under Authentication. Add the `NEXT_PUBLIC_FIREBASE_*` values. Firebase client initialization is included; the current login uses Auth.js Google provider directly. If Firebase must be the identity broker, verify Firebase ID tokens server-side before creating your own session; do not trust client-supplied user IDs.
 
