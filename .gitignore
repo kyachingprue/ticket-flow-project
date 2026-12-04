@@ -3,5 +3,6 @@ node_modules
 .env
 .env.*
 !.env.example
+public/uploads/profile/
 .venv
 __pycache__

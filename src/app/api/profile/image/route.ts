@@ -1,7 +1,12 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { db } from "@/lib/prisma";
+
+export const runtime = "nodejs";
 
 const imgbbResponseSchema = z.object({
   success: z.boolean(),
@@ -16,6 +21,54 @@ const imgbbErrorSchema = z.object({
 
 const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const maxImageBytes = 5 * 1024 * 1024;
+
+function hasExpectedImageSignature(image: Buffer, contentType: string) {
+  if (contentType === "image/jpeg") {
+    return image.length >= 3 && image[0] === 0xff && image[1] === 0xd8 && image[2] === 0xff;
+  }
+  if (contentType === "image/png") {
+    return image.length >= 8 &&
+      image[0] === 0x89 && image[1] === 0x50 && image[2] === 0x4e && image[3] === 0x47 &&
+      image[4] === 0x0d && image[5] === 0x0a && image[6] === 0x1a && image[7] === 0x0a;
+  }
+  if (contentType === "image/webp") {
+    return image.length >= 12 &&
+      image.toString("ascii", 0, 4) === "RIFF" &&
+      image.toString("ascii", 8, 12) === "WEBP";
+  }
+  return false;
+}
+
+async function saveDevelopmentProfileImage(userId: string, image: File, bytes: Buffer) {
+  const extensionByType: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp"
+  };
+  const filename = `${randomUUID()}.${extensionByType[image.type]}`;
+  const directory = path.join(process.cwd(), "public", "uploads", "profile");
+  const filePath = path.join(directory, filename);
+  const imageUrl = `/uploads/profile/${filename}`;
+
+  await mkdir(directory, { recursive: true });
+  await writeFile(filePath, bytes, { flag: "wx" });
+  try {
+    const user = await db.user.update({
+      where: { id: userId },
+      data: { image: imageUrl },
+      select: { image: true }
+    });
+    console.info("Saved profile image to local development storage.");
+    return NextResponse.json(user);
+  } catch (error) {
+    try {
+      await unlink(filePath);
+    } catch (cleanupError) {
+      console.error("Could not remove an unlinked development profile image.", cleanupError);
+    }
+    throw error;
+  }
+}
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -45,20 +98,42 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Profile images must be between 1 byte and 5 MB." }, { status: 400 });
   }
 
+  const imageBytes = Buffer.from(await image.arrayBuffer());
+  if (!hasExpectedImageSignature(imageBytes, image.type)) {
+    return NextResponse.json({ error: "The selected file does not match its image format." }, { status: 400 });
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    try {
+      return await saveDevelopmentProfileImage(userId, image, imageBytes);
+    } catch (error) {
+      console.error("Could not save a profile image to local development storage.", error);
+      return NextResponse.json({ error: "Could not save the profile image locally. Please try again." }, { status: 500 });
+    }
+  }
+
   const upload = new FormData();
   upload.set("image", image, image.name);
 
-  let response: Response;
-  try {
-    response = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
-      method: "POST",
-      body: upload,
-      cache: "no-store"
-    });
-  } catch (error) {
-    console.error("ImgBB profile image upload request failed.", error);
-    return NextResponse.json({ error: "Could not reach the image upload service. Please try again." }, { status: 502 });
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      response = await fetch(`https://api.imgbb.com/1/upload?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST",
+        body: upload,
+        cache: "no-store"
+      });
+    } catch (error) {
+      if (attempt === 1) {
+        console.error("ImgBB profile image upload request failed after retry.", error);
+        return NextResponse.json({ error: "Could not reach the image upload service. Please try again." }, { status: 502 });
+      }
+    }
+
+    if (response && (response.ok || response.status < 500 || attempt === 1)) break;
+    await new Promise((resolve) => setTimeout(resolve, 400));
   }
+  if (!response) return NextResponse.json({ error: "Could not reach the image upload service. Please try again." }, { status: 502 });
 
   let responseText: string;
   try {

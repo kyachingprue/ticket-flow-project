@@ -46,7 +46,7 @@ function playTone(context: AudioContext) {
   oscillator.frequency.setValueAtTime(620, now);
   oscillator.frequency.exponentialRampToValueAtTime(470, now + 0.075);
   volume.gain.setValueAtTime(0.0001, now);
-  volume.gain.linearRampToValueAtTime(0.025, now + 0.008);
+  volume.gain.linearRampToValueAtTime(0.085, now + 0.008);
   volume.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
   oscillator.connect(volume);
   volume.connect(context.destination);
