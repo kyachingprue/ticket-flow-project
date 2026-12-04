@@ -98,14 +98,11 @@ export default async function Home() {
               fill
               priority
               sizes="100vw"
-              className="object-cover"
+              className="scale-105 object-cover blur-[3px]"
             />
           </div>
           {/* Overlays: readable text in both light and dark themes */}
-          <div className="absolute inset-0 -z-10 bg-linear-to-b from-black/70 via-black/45 to-black/85" />
-          <div className="absolute inset-0 -z-10 bg-linear-to-br from-primary/35 via-transparent to-secondary/35 mix-blend-multiply" />
-          <div className="pointer-events-none absolute -left-32 top-1/3 -z-10 h-96 w-96 rounded-full bg-primary/30 blur-3xl" />
-          <div className="pointer-events-none absolute -right-32 bottom-1/4 -z-10 h-96 w-96 rounded-full bg-secondary/30 blur-3xl" />
+          <div className="absolute inset-0 -z-10 bg-linear-to-b from-slate-950/70 via-slate-950/45 to-slate-950/85" />
 
           {/* Centered content */}
           <div
@@ -123,7 +120,7 @@ export default async function Home() {
               className="mt-6 text-4xl font-black leading-[1.05] tracking-tight sm:text-6xl lg:text-7xl"
             >
               Your next journey,
-              <span className="mt-2 block bg-linear-to-r from-primary via-accent to-secondary bg-clip-text text-transparent brightness-150">
+              <span className="mt-2 block text-sky-300">
                 beautifully booked.
               </span>
             </h1>
@@ -133,7 +130,7 @@ export default async function Home() {
             <div data-hero-item className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
               <Link
                 href={ticketsHref}
-                className="group inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-primary to-secondary px-7 text-base font-bold text-primary-content shadow-lg shadow-primary/30 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-primary/40 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto"
+                className="group inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-sky-500 to-cyan-500 px-7 text-base font-bold text-white shadow-lg shadow-sky-500/25 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cyan-500/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto"
               >
                 <Ticket size={19} />
                 Find your Tickets
