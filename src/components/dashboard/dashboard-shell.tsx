@@ -12,6 +12,7 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  MapPinned,
   Menu,
   FileBarChart,
   PanelLeftClose,
@@ -80,6 +81,7 @@ const adminNavigation = [
   { href: "/dashboard/admin/bookings", label: "Bookings", icon: CalendarCheck },
   { href: "/dashboard/admin/operators", label: "Operators", icon: BusFront },
   { href: "/dashboard/admin/tickets", label: "All tickets", icon: TicketPlus },
+  { href: "/dashboard/admin/map", label: "Bangladesh route map", icon: MapPinned },
   { href: "/dashboard/admin/profile", label: "Admin profile", icon: UserRound }
 ];
 
@@ -324,7 +326,7 @@ export function DashboardShell({
   }
 
   return (
-    <div className="min-h-dvh bg-base-200 lg:h-dvh lg:overflow-hidden">
+    <div className="min-h-dvh bg-base-200">
       {mobileNavOpen && (
         <button
           type="button"
@@ -412,8 +414,8 @@ export function DashboardShell({
         </div>
       </aside>
 
-      <div className={`flex min-h-dvh min-w-0 flex-col transition-[margin] duration-200 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-72"} lg:h-full`}>
-        <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-100/90 px-2 backdrop-blur-xl sm:px-6 lg:px-8">
+      <div className={`flex min-h-dvh min-w-0 flex-col transition-[margin] duration-200 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-72"}`}>
+        <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-100/95 px-2 shadow-sm backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" className="btn btn-ghost btn-circle lg:hidden" aria-label="Open dashboard navigation" onClick={() => setMobileNavOpen(true)}>
               <Menu size={21} />
@@ -439,7 +441,7 @@ export function DashboardShell({
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:px-8 lg:py-8">
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>
       </div>

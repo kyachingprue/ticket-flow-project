@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -76,7 +77,7 @@ export default async function AdminOverviewPage() {
       db.user.findMany({
         orderBy: { createdAt: "desc" },
         take: 4,
-        select: { id: true, name: true, email: true, role: true, createdAt: true }
+        select: { id: true, name: true, email: true, image: true, role: true, createdAt: true }
       })
     ]);
 
@@ -178,8 +179,12 @@ export default async function AdminOverviewPage() {
             <ul className="mt-4 divide-y divide-base-300">
               {recentUsers.map((person) => (
                 <li key={person.id} className="flex min-w-0 items-center gap-3 py-3 first:pt-1">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary/10 text-xs font-black uppercase text-secondary">
-                    {(person.name?.trim() || person.email?.split("@")[0] || "U").slice(0, 1)}
+                  <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-secondary/10 text-xs font-black uppercase text-secondary">
+                    {person.image ? (
+                      <Image src={person.image} alt="" width={36} height={36} className="h-full w-full object-cover" />
+                    ) : (
+                      (person.name?.trim() || person.email?.split("@")[0] || "U").slice(0, 1)
+                    )}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold">{person.name?.trim() || "Unnamed account"}</p>

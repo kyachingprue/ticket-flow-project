@@ -46,7 +46,7 @@ Seller accounts can browse available trips without purchasing, publish scheduled
 Operator accounts get a dedicated operations overview, **Find tickets** for read-only availability and operator/company details, **Routes & schedules** for publishing trip inventory, **Trip bookings** for seat demand without passenger contact details, scoped sales reports, and aggregate platform account counts by role (no IDs or personal details). Operator data uses a deterministic workspace slug with legacy-slug compatibility. Operator accounts, like sellers, cannot purchase tickets; checkout enforces this against the current database role.
 
 ### Admin workspace
-Accounts assigned the `ADMIN` role have a platform overview, paginated account and booking directories, operator management views, all-trip editing and safe deletion for trips without booking history, and a Recharts analytics workspace. Administrators can promote non-admin accounts to passenger, seller, or operator, but admin accounts cannot be changed or assigned through this interface. Admin pages and write APIs verify the account role against the database and do not expose credentials or payment card data.
+Accounts assigned the `ADMIN` role have a platform overview, paginated account and booking directories, operator management views, all-trip editing and safe deletion for trips without booking history, a Recharts analytics workspace, and a responsive Bangladesh route map using OpenStreetMap tiles. The map uses approximate city-center connections for supported divisions and legacy trip locations, not turn-by-turn road directions. Administrators can promote non-admin accounts to passenger, seller, or operator, but admin accounts cannot be changed or assigned through this interface. Admin pages and write APIs verify the account role against the database and do not expose credentials or payment card data.
 
 ### Interaction sounds
 Short synthesized click sounds are available for buttons and navigation links throughout the site. They are off by default; visitors can enable or disable them with the floating sound control. The preference is saved in their browser.
@@ -61,7 +61,7 @@ Trip search uses Next.js `unstable_cache` with a 60-second revalidation period a
 The JSON dataset contains fictional operators and trips for testing Find Tickets filters. Running `npm run db:seed` uses dates relative to the current day and updates the same sample schedules on repeat runs. These are sample records, not real services or bookable tickets.
 
 ### Brevo
-Verify your sender/domain in Brevo, create an API key and set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, and optional `BREVO_SENDER_NAME`. Booking confirmation email is sent after a successful booking. For production, enqueue email delivery with retries/outbox rather than relying on an in-request send.
+Verify your sender/domain in Brevo, create an API key, and set `BREVO_API_KEY` and `BREVO_SENDER_EMAIL`. Booking confirmation emails use the TicketFlow sender name, include passenger-specific booking details, and are sent after a successful booking. For production, enqueue email delivery with retries/outbox rather than relying on an in-request send.
 
 ### Stripe Checkout
 Ticket purchases use Stripe-hosted Checkout. Set these server-side environment variables (never prefix secret keys with `NEXT_PUBLIC_`):

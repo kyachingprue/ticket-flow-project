@@ -42,7 +42,7 @@ export default async function ProfilePage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-7xl space-y-6 px-3 pb-10 sm:px-5 lg:px-8">
+    <div className="mx-auto w-full max-w-7xl space-y-6 pb-10">
 
       {/* Profile Header */}
       <section className="relative isolate overflow-hidden rounded-3xl border border-primary/15 bg-base-100 shadow-sm">
@@ -151,6 +151,6 @@ export default async function ProfilePage() {
         <ProfileForm user={user} />
       </section>
 
-    </main>
+    </div>
   );
 }
