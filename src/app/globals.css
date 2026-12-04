@@ -5,6 +5,59 @@
 html { scroll-behavior: smooth; }
 body { min-height: 100vh; background: var(--color-base-100); }
 
+.nav-signin-button {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 26%);
+  border-radius: 0.75rem;
+  background: linear-gradient(120deg, #0369a1, #0f766e, #047857, #0e7490);
+  background-size: 300% 300%;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgb(8 145 178 / 24%);
+  animation: nav-signin-gradient-flow 8s ease-in-out infinite;
+  transition: transform 180ms ease, box-shadow 220ms ease, filter 220ms ease;
+}
+
+.nav-signin-button::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgb(255 255 255 / 32%) 50%, transparent 75%);
+  content: "";
+  pointer-events: none;
+  transform: translateX(-120%);
+  transition: transform 650ms ease;
+}
+
+.nav-signin-button:hover {
+  transform: translateY(-2px);
+  filter: saturate(1.12);
+  box-shadow: 0 8px 22px rgb(8 145 178 / 34%);
+}
+
+.nav-signin-button:hover::before {
+  transform: translateX(120%);
+}
+
+.nav-signin-button:active {
+  transform: translateY(0) scale(0.96);
+  box-shadow: 0 2px 8px rgb(8 145 178 / 30%);
+}
+
+.nav-signin-button:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 3px;
+}
+
+@keyframes nav-signin-gradient-flow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
 .nav-ticket-button {
   --nav-ticket-surface: #f8fafc;
   --nav-ticket-wave: linear-gradient(110deg, #2563eb, #0f766e, #b45309);
@@ -128,6 +181,20 @@ body { min-height: 100vh; background: var(--color-base-100); }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .nav-signin-button {
+    animation: none;
+    transition: none;
+  }
+
+  .nav-signin-button::before {
+    display: none;
+  }
+
+  .nav-signin-button:hover,
+  .nav-signin-button:active {
+    transform: none;
+  }
+
   .nav-ticket-button {
     animation: none;
     transition: none;

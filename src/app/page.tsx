@@ -13,7 +13,8 @@ import {
   Ticket,
   TicketCheck,
   Armchair,
-  Wallet
+  Wallet,
+  Route
 } from "lucide-react";
 import { auth } from "@/auth";
 import bus1 from "@/assets/bus-1.jpg";
@@ -130,7 +131,7 @@ export default async function Home() {
             <div data-hero-item className="mt-8 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
               <Link
                 href={ticketsHref}
-                className="group inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-sky-500 to-cyan-500 px-7 text-base font-bold text-white shadow-lg shadow-sky-500/25 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cyan-500/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto"
+                className="group inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-linear-to-r from-sky-600 to-cyan-900 px-7 text-base font-bold text-white shadow-lg shadow-sky-500/25 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cyan-500/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto"
               >
                 <Ticket size={19} />
                 Find your Tickets
@@ -190,7 +191,7 @@ export default async function Home() {
                 <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">A new view is just a ticket away.</h2>
                 <p className="mt-4 leading-7 text-base-content/60">Choose a destination to explore available buses and schedules.</p>
               </div>
-              <Link href="/search" className="group inline-flex min-h-11 w-fit items-center gap-2 rounded-xl border border-base-300 bg-base-100 px-4 font-semibold transition hover:border-primary/40 hover:text-primary">
+              <Link href="/search" className="group inline-flex min-h-11 w-fit items-center gap-2 rounded-xl border text-white border-base-300 bg-linear-to-r from-sky-500 to-cyan-700 px-4 font-semibold transition hover:border-primary/40">
                 Browse all routes <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
@@ -342,7 +343,7 @@ export default async function Home() {
               ))}
             </div>
             <div className="mt-10 text-center" data-reveal>
-              <Link href={ticketsHref} className="group inline-flex min-h-12 items-center gap-3 rounded-xl bg-base-100 px-5 font-bold text-primary shadow-lg transition hover:-translate-y-0.5 hover:bg-base-200">
+              <Link href={ticketsHref} className="group inline-flex min-h-12 items-center gap-3 rounded-xl text-white bg-linear-to-r from-sky-700 to-cyan-900 px-5 font-bold  shadow-lg transition hover:-translate-y-0.5 hover:bg-base-200">
                 <Ticket size={17} /> Find your Tickets <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
               </Link>
             </div>
@@ -350,25 +351,140 @@ export default async function Home() {
         </section>
 
         {/* ============ CTA ============ */}
+        {/*
+  Icons needed (merge with your existing lucide-react import):
+  import { ArrowRight, BusFront, Clock3, MapPin, Route, Sparkles, Ticket } from "lucide-react";
+*/}
         <section className="px-5 py-16 sm:px-7 md:py-24 lg:px-10">
           <div
             data-reveal
-            className="relative isolate mx-auto max-w-7xl overflow-hidden rounded-4xl px-6 py-12 text-white shadow-2xl shadow-primary/20 sm:px-10 sm:py-16 md:px-14"
+            className="relative isolate mx-auto max-w-7xl overflow-hidden rounded-4xl text-white shadow-2xl shadow-primary/25 ring-1 ring-white/15"
           >
-            <Image src={bus7} alt="" fill sizes="100vw" className="-z-20 object-cover" />
-            <div className="absolute inset-0 -z-10 bg-linear-to-br from-primary/90 via-primary/80 to-secondary/90" />
-            <div className="flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
-              <div className="max-w-2xl">
-                <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] opacity-90"><Sparkles size={15} /> Your next trip is closer</p>
-                <h2 className="mt-3 text-3xl font-black tracking-tight sm:text-4xl md:text-5xl">Ready when you are.</h2>
-                <p className="mt-4 max-w-xl leading-7 opacity-90">Explore available tickets and find the journey that fits your plans.</p>
+            {/* Background */}
+            <Image src={bus7} alt="" fill sizes="100vw" className="-z-30 object-cover" />
+            <div className="absolute inset-0 -z-20 bg-linear-to-br from-slate-950/95 via-primary/50 to-blue-900/60" />
+            <div className="absolute -left-24 -top-24 -z-10 size-72 rounded-full bg-sky-400/30 blur-3xl" />
+            <div className="absolute -bottom-32 right-10 -z-10 size-96 rounded-full bg-cyan-300/20 blur-3xl" />
+
+            <div className="grid items-center gap-12 px-6 py-10 sm:px-10 sm:py-14 md:px-14 lg:grid-cols-[1.2fr_.8fr] lg:py-16">
+              {/* ---------- Left content ---------- */}
+              <div>
+                {/* Company badge */}
+                <div className="flex items-center gap-3">
+                  <span className="relative grid size-14 place-items-center rounded-2xl bg-white text-sky-800 shadow-lg">
+                    <BusFront size={30} strokeWidth={2.2} />
+                    <span className="absolute -bottom-1 left-1/2 h-1.5 w-8 -translate-x-1/2 rounded-full bg-amber-400" />
+                  </span>
+                  <span className="leading-tight">
+                    <span className="block text-lg font-black tracking-tight">Your Bus Co.</span>
+                    <span className="block text-[11px] font-semibold uppercase tracking-[.25em] text-white/70">
+                      Travel together
+                    </span>
+                  </span>
+                </div>
+
+                <p className="mt-8 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[.18em] backdrop-blur-md">
+                  <Sparkles size={14} className="text-amber-300" /> Your next trip is closer
+                </p>
+
+                <h2 className="mt-5 text-4xl font-black leading-[1.05] tracking-tight sm:text-5xl md:text-6xl">
+                  Ready when{" "}
+                  <span className="bg-linear-to-r from-amber-200 to-amber-400 bg-clip-text text-transparent">
+                    you are.
+                  </span>
+                </h2>
+
+                <p className="mt-5 max-w-xl leading-7 text-white/85">
+                  Explore available tickets and find the journey that fits your plans.
+                </p>
+
+                {/* Feature chips */}
+                <ul className="mt-6 flex flex-wrap gap-3 text-sm font-semibold">
+                  {[
+                    { icon: Route, label: "Explore routes" },
+                    { icon: Clock3, label: "Check timings" },
+                    { icon: Ticket, label: "Pick your ticket" },
+                  ].map(({ icon: Icon, label }) => (
+                    <li
+                      key={label}
+                      className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3.5 py-2 backdrop-blur-md"
+                    >
+                      <Icon size={16} className="text-cyan-200" /> {label}
+                    </li>
+                  ))}
+                </ul>
+
+                <Link
+                  href={ticketsHref}
+                  className="group mt-8 inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-white px-7 font-bold text-slate-900 shadow-xl shadow-black/20 transition hover:-translate-y-0.5 hover:bg-amber-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:w-auto"
+                >
+                  <Ticket size={19} /> Find your Tickets
+                  <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+                </Link>
               </div>
-              <Link
-                href={ticketsHref}
-                className="group inline-flex min-h-14 w-full items-center justify-center gap-3 rounded-2xl bg-base-100 px-6 font-bold text-primary shadow-lg transition hover:-translate-y-0.5 hover:bg-base-200 sm:w-auto"
-              >
-                <Ticket size={18} /> Find your Tickets <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
-              </Link>
+
+              {/* ---------- Right: boarding pass (decorative) ---------- */}
+              <div aria-hidden="true" className="mx-auto w-full max-w-sm">
+                <div className="rotate-2 text-slate-900 drop-shadow-2xl transition duration-500 hover:rotate-0">
+                  {/* Ticket top */}
+                  <div
+                    className="rounded-t-3xl bg-white p-6"
+                    style={{
+                      maskImage:
+                        "radial-gradient(circle at 0 100%, transparent 14px, black 14.5px), radial-gradient(circle at 100% 100%, transparent 14px, black 14.5px)",
+                      maskComposite: "intersect",
+                      WebkitMaskComposite: "source-in",
+                    }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-2 text-sm font-black">
+                        <span className="grid size-9 place-items-center rounded-xl bg-linear-to-br from-sky-600 to-cyan-900 text-white">
+                          <BusFront size={20} />
+                        </span>
+                        Your Bus Co.
+                      </span>
+                      <span className="rounded-full bg-amber-100 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-amber-800">
+                        Bus Pass
+                      </span>
+                    </div>
+
+                    <div className="mt-7 flex items-center gap-3">
+                      <div>
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">From</p>
+                        <p className="text-lg font-black">Your city</p>
+                      </div>
+                      <div className="relative flex flex-1 items-center justify-center">
+                        <span className="absolute inset-x-0 border-t-2 border-dashed border-slate-300" />
+                        <span className="relative rounded-full bg-sky-50 p-2 text-sky-700 ring-1 ring-sky-200">
+                          <BusFront size={18} />
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">To</p>
+                        <p className="text-lg font-black">Anywhere</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Ticket bottom */}
+                  <div
+                    className="rounded-b-3xl bg-white px-6 pb-6"
+                    style={{
+                      maskImage:
+                        "radial-gradient(circle at 0 0, transparent 14px, black 14.5px), radial-gradient(circle at 100% 0, transparent 14px, black 14.5px)",
+                      maskComposite: "intersect",
+                      WebkitMaskComposite: "source-in",
+                    }}
+                  >
+                    <div className="mx-3 border-t-2 border-dashed border-slate-200" />
+                    <div className="mt-5 flex items-center gap-2 text-sm font-semibold text-slate-600">
+                      <MapPin size={16} className="text-sky-700" /> Your journey starts here
+                    </div>
+                    {/* Barcode */}
+                    <div className="mt-5 h-12 w-full bg-[repeating-linear-gradient(90deg,#0f172a_0_2px,transparent_2px_5px,#0f172a_5px_9px,transparent_9px_11px,#0f172a_11px_12px,transparent_12px_16px)]" />
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>

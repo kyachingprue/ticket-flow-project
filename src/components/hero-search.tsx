@@ -92,7 +92,7 @@ export function HeroSearch() {
 
         <button
           type="submit"
-          className="group inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-sky-500 to-cyan-500 px-7 font-bold text-white shadow-lg shadow-sky-500/25 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cyan-500/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary lg:w-auto"
+          className="group inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-sky-600 to-cyan-900 px-7 font-bold text-white shadow-lg shadow-sky-500/25 transition duration-200 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-cyan-500/35 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary lg:w-auto"
         >
           <Search size={19} />
           Search

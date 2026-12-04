@@ -167,7 +167,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur-xl">
-      <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[1fr_auto] items-center gap-1 px-3 sm:gap-2 sm:px-6 md:grid-cols-[1fr_auto_1fr] md:gap-2 lg:px-10">
+      <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[1fr_auto] items-center gap-1 px-2 sm:gap-2 sm:px-4 md:grid-cols-[1fr_auto_1fr] md:gap-2 lg:px-5">
         <Link href="/" className="flex w-fit items-center gap-2 text-lg font-black tracking-tight md:text-xl">
           <span className="rounded-xl bg-primary p-2 text-primary-content"><BusFront size={21} /></span>
           Ticket<span className="text-primary">Flow</span>
@@ -186,12 +186,12 @@ export function Navbar() {
           ) : status === "loading" ? (
             <span className="loading loading-spinner loading-sm mx-3 text-primary" aria-label="Loading account" />
           ) : (
-            <Link href="/login" className="btn btn-ghost btn-sm">Sign in</Link>
+            <Link href="/login" className="nav-signin-button whitespace-nowrap px-4 py-2 text-sm">Sign in</Link>
           )}
           <Link
             href={ticketsHref}
             onClick={closeMenu}
-            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-linear-to-r from-blue-600 via-purple-600 to-pink-600 bg-bg-size-[300%_300%] animate-[gradient_6s_ease_infinite] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-500/40 active:scale-95"
+            className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-linear-to-r from-blue-600 to-cyan-900 bg-bg-size-[300%_300%] animate-[gradient_6s_ease_infinite] p-3 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:shadow-xl hover:shadow-purple-500/40 active:scale-95"
           >
             <Ticket
               size={18}
@@ -267,7 +267,9 @@ export function Navbar() {
                 <NotificationButton />
               </div>
             ) : (
-              <Link href="/login" onClick={closeMenu} className="btn btn-primary w-full">Sign in or create an account</Link>
+              <Link href="/login" onClick={closeMenu} className="nav-signin-button w-full px-4 py-3.5 text-sm">
+                Sign in or create an account
+              </Link>
             )}
             {user && (
               <button
@@ -288,7 +290,7 @@ export function Navbar() {
             <Link
               href={ticketsHref}
               onClick={closeMenu}
-              className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-linear-to-r from-blue-600 via-purple-600 to-pink-600 bg-bg-size-[200%_auto] px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition-all duration-500 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:from-pink-600 hover:via-purple-600 hover:to-blue-600 hover:shadow-xl hover:shadow-purple-500/40 active:translate-y-0 active:scale-[0.98]"
+              className="group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-linear-to-r from-blue-600 via-purple-600 to-pink-600 bg-bg-size-[200%_auto] p-3 text-sm font-bold text-white shadow-lg shadow-purple-500/25 transition-all duration-500 ease-out hover:-translate-y-1 hover:scale-[1.02] hover:from-pink-600 hover:via-purple-600 hover:to-blue-600 hover:shadow-xl hover:shadow-purple-500/40 active:translate-y-0 active:scale-[0.98]"
             >
               <Ticket
                 size={18}
