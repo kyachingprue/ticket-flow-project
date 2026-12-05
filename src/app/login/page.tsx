@@ -2,7 +2,6 @@
 
 import { signIn } from "next-auth/react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import {
   ArrowRight,
@@ -22,9 +21,20 @@ function getCallbackUrl() {
     "callbackUrl"
   );
 
-  return callbackUrl?.startsWith("/") && !callbackUrl.startsWith("//")
-    ? callbackUrl
-    : "/dashboard";
+  if (!callbackUrl || !callbackUrl.startsWith("/") || callbackUrl.startsWith("//")) {
+    return "/dashboard";
+  }
+
+  const destination = new URL(callbackUrl, window.location.origin);
+  if (
+    destination.origin !== window.location.origin ||
+    destination.pathname === "/login" ||
+    destination.pathname === "/login/"
+  ) {
+    return "/dashboard";
+  }
+
+  return `${destination.pathname}${destination.search}${destination.hash}`;
 }
 
 function getPasswordStrength(password: string) {
@@ -46,8 +56,6 @@ const labelClass =
   "mb-2 block text-sm font-semibold text-base-content/80";
 
 export default function LoginPage() {
-  const router = useRouter();
-
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -139,7 +147,7 @@ export default function LoginPage() {
         accountCreated ? "Account created successfully!" : "Welcome back!"
       );
 
-      router.replace(callbackUrl);
+      window.location.replace(callbackUrl);
     } catch {
       if (accountCreated) {
         toast.success("Account created! Please sign in.");
