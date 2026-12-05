@@ -55,11 +55,45 @@ const inputClass =
 const labelClass =
   "mb-2 block text-sm font-semibold text-base-content/80";
 
+type DemoRole = "Passenger" | "Seller" | "Operator" | "Admin";
+
+const demoAccounts: {
+  role: DemoRole;
+  email: string;
+  password: string;
+}[] = [
+    {
+      role: "Passenger",
+      email: "kyachingmarma413@gmail.com",
+      password: "@Sachingprue123",
+    },
+    {
+      role: "Seller",
+      email: "kyachingpruemarma5@gmail.com",
+      password: "@Kyachingprue123",
+    },
+    {
+      role: "Operator",
+      email: "kyachingpruemarma.info@gmail.com",
+      password: "@Aongkyaching123",
+    },
+    {
+      role: "Admin",
+      email: "kyachingpruemarma.studio@gmail.com",
+      password: "@Enuching123",
+    },
+  ];
+
 export default function LoginPage() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+
+  const [email, setEmail] = useState(demoAccounts[0].email);
+  const [password, setPassword] = useState(demoAccounts[0].password);
+
+  const [selectedDemoRole, setSelectedDemoRole] =
+    useState<DemoRole>("Passenger");
+
   const [showPassword, setShowPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -144,10 +178,12 @@ export default function LoginPage() {
       }
 
       toast.success(
-        accountCreated ? "Account created successfully!" : "Welcome back!"
+        accountCreated
+          ? "Account created successfully!"
+          : "Welcome back!"
       );
 
-      window.location.replace(callbackUrl);
+      window.location.replace(result.url ?? callbackUrl);
     } catch {
       if (accountCreated) {
         toast.success("Account created! Please sign in.");
@@ -178,6 +214,19 @@ export default function LoginPage() {
       toast.error("Google sign-in could not start.");
       setGoogleSubmitting(false);
     }
+  }
+
+  function selectDemoAccount(role: DemoRole) {
+    if (isBusy || isSignup) return;
+
+    const account = demoAccounts.find((item) => item.role === role);
+
+    if (!account) return;
+
+    setSelectedDemoRole(role);
+    setEmail(account.email);
+    setPassword(account.password);
+    setShowPassword(false);
   }
 
   function changeMode(nextMode: "signin" | "signup") {
@@ -249,8 +298,8 @@ export default function LoginPage() {
                 aria-pressed={!isSignup}
                 onClick={() => changeMode("signin")}
                 className={`h-11 rounded-xl text-sm font-bold transition-all duration-200 ${!isSignup
-                    ? "bg-base-100 text-primary shadow-sm"
-                    : "text-base-content/55 hover:bg-base-300/50 hover:text-base-content"
+                  ? "bg-base-100 text-primary shadow-sm"
+                  : "text-base-content/55 hover:bg-base-300/50 hover:text-base-content"
                   }`}
               >
                 Sign in
@@ -262,13 +311,62 @@ export default function LoginPage() {
                 aria-pressed={isSignup}
                 onClick={() => changeMode("signup")}
                 className={`h-11 rounded-xl text-sm font-bold transition-all duration-200 ${isSignup
-                    ? "bg-base-100 text-primary shadow-sm"
-                    : "text-base-content/55 hover:bg-base-300/50 hover:text-base-content"
+                  ? "bg-base-100 text-primary shadow-sm"
+                  : "text-base-content/55 hover:bg-base-300/50 hover:text-base-content"
                   }`}
               >
                 Create account
               </button>
             </div>
+
+
+            {/* Demo account selector */}
+            {!isSignup && (
+              <div className="mt-6 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-bold text-base-content">
+                    Quick Demo Login
+                  </p>
+
+                  <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">
+                    DEMO ACCOUNTS
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {demoAccounts.map((account) => {
+                    const isSelected = selectedDemoRole === account.role;
+
+                    return (
+                      <button
+                        key={account.role}
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => selectDemoAccount(account.role)}
+                        aria-pressed={isSelected}
+                        className={`group relative flex min-h-11 items-center justify-center rounded-xl border px-2 py-2.5 text-xs font-bold transition-all duration-200
+                        ${isSelected
+                            ? "border-primary bg-primary/10 text-primary shadow-sm ring-2 ring-primary/15"
+                            : "border-base-300 bg-base-200/50 text-base-content/65 hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+                          }
+                           disabled:cursor-not-allowed disabled:opacity-50`}
+                      >
+                        {account.role}
+
+                        {isSelected && (
+                          <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-content">
+                            <Check size={10} strokeWidth={3} />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs leading-5 text-base-content/45">
+                  Select a demo role to automatically fill in the login credentials.
+                </p>
+              </div>
+            )}
 
             {/* Authentication form */}
             <form onSubmit={submit} className="mt-7 space-y-5">
@@ -323,7 +421,18 @@ export default function LoginPage() {
                     required
                     disabled={isBusy}
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      setSelectedDemoRole(
+                        demoAccounts.some(
+                          (account) => account.email === event.target.value
+                        )
+                          ? (demoAccounts.find(
+                            (account) => account.email === event.target.value
+                          )!.role)
+                          : "Passenger"
+                      );
+                    }}
                     placeholder="you@example.com"
                     className={inputClass}
                   />
@@ -409,12 +518,12 @@ export default function LoginPage() {
                         <div
                           key={index}
                           className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${index < passwordStrength
-                              ? passwordStrength <= 2
-                                ? "bg-error"
-                                : passwordStrength <= 4
-                                  ? "bg-warning"
-                                  : "bg-success"
-                              : "bg-base-300"
+                            ? passwordStrength <= 2
+                              ? "bg-error"
+                              : passwordStrength <= 4
+                                ? "bg-warning"
+                                : "bg-success"
+                            : "bg-base-300"
                             }`}
                         />
                       ))}
