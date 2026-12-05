@@ -1,109 +1,378 @@
-# TicketFlow — Bus ticketing + operator SaaS
+# TicketFlow
 
-A Next.js App Router / TypeScript starter tailored for a Bangladesh intercity bus-ticketing business. It includes a passenger-facing booking experience, role-aware dashboard shell, Prisma data model, Neon PostgreSQL, Auth.js, Next.js server caching and Brevo transactional email.
+TicketFlow is a bus-ticketing and operator-management web application for intercity journeys in Bangladesh. Passengers can search trips and book seats through Stripe Checkout. Sellers and operators manage their own inventory and review workspace reports. Administrators manage platform users, bookings, operators, and trip listings.
 
-## Included roles
+This guide explains how the application is structured, how a request moves through it, what each route does, which packages are installed, and how to configure and run the project.
 
-- `PASSENGER`: search trips, reserve seats, view own tickets.
-- `SELLER`: create bus trips, manage seller-owned inventory, and review scoped sales and payment reports.
-- `OPERATOR`: manage fleet, schedules, seat inventory and operator analytics.
-- `ADMIN`: manage users, operators, routes, commissions and platform reports.
+## Table of contents
 
-The dashboard provides separate passenger, seller, and operator workspaces. Seller and operator trips, bookings, notifications, and reports are scoped to their workspace; operator accounts use dedicated route/schedule and passenger-booking pages. Admin management workflows are not enabled.
+- [How the application works](#how-the-application-works)
+- [Technology and packages](#technology-and-packages)
+- [Project structure](#project-structure)
+- [Web routes](#web-routes)
+- [API routes](#api-routes)
+- [Roles and access](#roles-and-access)
+- [Booking and payment flow](#booking-and-payment-flow)
+- [Database model](#database-model)
+- [Configuration](#configuration)
+- [Run locally](#run-locally)
+- [Commands](#commands)
+- [Integrations and operational notes](#integrations-and-operational-notes)
 
-## Setup
+## How the application works
 
-1. Install Node.js 20.9+.
-2. Extract this ZIP and open the project folder.
-3. Copy `.env.example` to `.env` and fill the credentials.
-4. Install packages: `npm install`.
-5. Generate Prisma client: `npm run db:generate`.
-6. Create tables: `npm run db:migrate`.
-7. Optional fictional demo schedules: `npm run db:seed` (loads 30 records from `prisma/data/demo-bus-trips.json` into the configured PostgreSQL database).
-8. Start Next.js: `npm run dev`.
+The app uses the Next.js App Router. Most pages and dashboard data are rendered on the server. Interactive features—forms, menus, trip filters, notifications, charts, maps, and theme controls—use React Client Components.
 
-Open `http://localhost:3000`.
+```text
+Browser
+  ├─ Next.js pages and layouts (src/app)
+  ├─ Client interactions and shared UI (src/components)
+  └─ Route Handlers (/api/*)
+        ├─ Auth.js session and role checks
+        ├─ Prisma Client (src/lib/prisma.ts)
+        └─ PostgreSQL
 
-On Windows, stop the development server before running `npm run db:generate`; a running Next.js process can lock Prisma's query-engine DLL. `npm run dev` uses the generated client without regenerating it on every start. If you change `prisma/schema.prisma`, stop the server, run `npm run db:generate`, then restart the server.
+Checkout ──> Stripe Checkout ──> signed webhook ──> booking/payment update
+                                             └────> optional Brevo confirmation email
+```
 
-## Required external setup
+### Typical passenger journey
 
-### Neon PostgreSQL
-Create a Neon project and use its pooled connection string for `DATABASE_URL`; keep `sslmode=require`. Prisma defaults to a pool of 15 connections and a 30-second pool wait. Set `PRISMA_CONNECTION_LIMIT` or `PRISMA_POOL_TIMEOUT` to tune these values for your database plan; existing connection-string parameters are preserved unless the matching environment variable is set.
+1. The home page or `/search` requests available trips from `GET /api/trips`.
+2. The trip search UI filters results and displays schedules, fares, and available seats.
+3. A passenger signs in or creates an account. New public accounts receive the `PASSENGER` role.
+4. Checkout sends selected seats and passenger details to `POST /api/payments/checkout`.
+5. The server verifies the account and trip, reserves the seats in a database transaction, and creates a Stripe Checkout session.
+6. Stripe returns the passenger to `/dashboard/payments/success`. That handler verifies the session before redirecting to the payment page.
+7. Stripe webhooks are independently signature-verified and finalize successful payments. A confirmed booking can trigger a Brevo email.
 
-The Prisma `Ticket` model maps to PostgreSQL's `tickets` table, and bookings reference tickets through `ticketId`. Apply checked-in schema migrations to existing databases with `npx prisma migrate deploy`; the ticket rename migration preserves existing records.
+Trip search responses are cached for 60 seconds and revalidated when inventory changes. Checkout does not trust the browser for the fare, role, or seat availability; it verifies those values against PostgreSQL.
 
-### Auth.js Google OAuth
-Create OAuth credentials in Google Cloud Console. Add `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI (and the matching production callback URL when deployed). Set `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` and generate `AUTH_SECRET`. The login page supports email/password registration and sign-in as well as Google OAuth; sessions use JWTs.
+## Technology and packages
 
-### Passenger dashboard and profile images
-Authenticated users are sent to a protected passenger dashboard with account-scoped booking history, payment history, profile settings, and recent booking activity. Apply the profile-address and payment migrations locally with `npm run db:migrate` or to a hosted database with `npx prisma migrate deploy` before using these features. In development, validated JPG, PNG, and WebP profile photos up to 5 MB are saved under the git-ignored `public/uploads/profile/` directory. Production uploads use ImgBB and require the server-only `IMGBB_API_KEY` environment variable; hosted production deployments should use durable object storage if ImgBB is unavailable.
+### Main runtime packages
 
-### Seller workspace
-Seller accounts can browse available trips without purchasing, publish scheduled bus trips from **Ticket inventory**, and review their own bookings, payment activity, six-month revenue chart, and CSV reports. Seller queries use an opaque, deterministic operator slug scoped to the signed-in seller; legacy seller slugs are also recognized. The schema includes an optional `Operator.ownerId` relation, with an additive migration to keep the database schema aligned. Seller access requires an account whose role is assigned as `SELLER`; public registration does not let users assign their own role.
+| Package | What it is used for |
+| --- | --- |
+| `next` | App Router, server rendering, route handlers, metadata, image optimization, caching, and production builds. |
+| `react`, `react-dom` | UI components and rendering. |
+| `next-auth` | Auth.js credentials and Google sign-in, session handling, and sign-out. |
+| `@auth/prisma-adapter` | Connects Auth.js to the Prisma user/account models. The app config uses JWT sessions. |
+| `@prisma/client` | Typed database queries from server pages, libraries, and route handlers. |
+| `bcryptjs` | Password hashing during registration and password verification during sign-in. |
+| `zod` | Validation of API request bodies and external service responses. |
+| `@tanstack/react-query` | Client-side fetching and caching for interactive trip search and notifications. |
+| `stripe` | Stripe Checkout sessions, webhook signature verification, and payment reconciliation. |
+| `react-hot-toast` | Success and error notifications. |
+| `lucide-react`, `react-icons` | Interface icons. |
+| `clsx`, `tailwind-merge` | Conditional and conflict-aware Tailwind class names (`src/lib/utils.ts`). |
+| `daisyui`, `tailwindcss` | Theme tokens and utility-based styling. |
+| `gsap` | Scroll and entrance animations. |
+| `leaflet`, `react-leaflet` | Interactive route map UI. |
+| `recharts` | Dashboard charts and analytics. |
 
-### Operator workspace
-Operator accounts get a dedicated operations overview, **Find tickets** for read-only availability and operator/company details, **Routes & schedules** for publishing trip inventory, **Trip bookings** for seat demand without passenger contact details, scoped sales reports, and aggregate platform account counts by role (no IDs or personal details). Operator data uses a deterministic workspace slug with legacy-slug compatibility. Operator accounts, like sellers, cannot purchase tickets; checkout enforces this against the current database role.
+### Installed optional or currently unused packages
 
-### Admin workspace
-Accounts assigned the `ADMIN` role have a platform overview, paginated account and booking directories, operator management views, all-trip editing and safe deletion for trips without booking history, a Recharts analytics workspace, and a responsive Bangladesh route map using OpenStreetMap tiles. The map uses approximate city-center connections for supported divisions and legacy trip locations, not turn-by-turn road directions. Administrators can promote non-admin accounts to passenger, seller, or operator, but admin accounts cannot be changed or assigned through this interface. Admin pages and write APIs verify the account role against the database and do not expose credentials or payment card data.
+These are in `package.json`, but are not part of the main current application flow:
 
-### Interaction sounds
-Short synthesized click sounds are available for buttons and navigation links throughout the site. They are off by default; visitors can enable or disable them with the floating sound control. The preference is saved in their browser.
+| Package | Purpose / note |
+| --- | --- |
+| `@hookform/resolvers` | Connects schema validators to React Hook Form; no current app component imports it. |
+| `@mui/material`, `@mui/icons-material` | Material UI components and icons; the current UI primarily uses Tailwind and DaisyUI. |
+| `class-variance-authority` | Utility for defining component style variants; not currently imported by the app. |
+| `date-fns` | Date utilities; current date formatting primarily uses JavaScript `Intl`. |
+| `firebase` | Firebase client initialization exists in `src/lib/firebase.ts`, but the active login flow is Auth.js, not Firebase Authentication. |
 
-### Firebase
-Create a Firebase web app and enable Google provider under Authentication. Add the `NEXT_PUBLIC_FIREBASE_*` values. Firebase client initialization is included; the current login uses Auth.js Google provider directly. If Firebase must be the identity broker, verify Firebase ID tokens server-side before creating your own session; do not trust client-supplied user IDs.
+### Development packages
 
-### Next.js caching
-Trip search uses Next.js `unstable_cache` with a 60-second revalidation period and a `trips` cache tag. HTTP responses also use a 60-second shared-cache lifetime.
+| Package | Purpose |
+| --- | --- |
+| `typescript`, `@types/node`, `@types/react`, `@types/react-dom`, `@types/leaflet`, `@types/bcryptjs` | TypeScript and type declarations. |
+| `eslint`, `eslint-config-next` | Linting. |
+| `prisma` | Prisma schema, migration, seed, and client-generation CLI. |
+| `tsx` | Runs the TypeScript seed script. |
+| `@tailwindcss/postcss` | Tailwind CSS processing through PostCSS. |
 
-### Fictional demo schedules
-The JSON dataset contains fictional operators and trips for testing Find Tickets filters. Running `npm run db:seed` uses dates relative to the current day and updates the same sample schedules on repeat runs. These are sample records, not real services or bookable tickets.
+## Project structure
 
-### Brevo
-Verify your sender/domain in Brevo, create an API key, and set `BREVO_API_KEY` and `BREVO_SENDER_EMAIL`. Booking confirmation emails use the TicketFlow sender name, include passenger-specific booking details, and are sent after a successful booking. For production, enqueue email delivery with retries/outbox rather than relying on an in-request send.
+```text
+src/
+  app/
+    layout.tsx                      Root providers, metadata, and site footer
+    globals.css                     Tailwind, DaisyUI themes, and global styles
+    loading.tsx                     Shared route loading UI
+    page.tsx                       Home page
+    about/, services/, contact/    Public information pages
+    search/                        Public trip search
+    login/                         Credentials and Google sign-in / registration UI
+    dashboard/
+      layout.tsx                   Loads the current user and shared dashboard shell
+      page.tsx                     Role-aware dashboard landing page
+      bookings/, payments/         Passenger booking and payment pages
+      seller/                      Seller inventory
+      operator/                    Operator trip, booking, and people pages
+      admin/                       Admin pages and analytics
+    api/                            Next.js Route Handlers
+  components/
+    dashboard/                     Dashboard shell, forms, charts, and admin widgets
+    sound/                          Sound settings and provider
+    hooks/                          Shared React hooks
+    navbar.tsx, site-footer.tsx     Shared public site navigation
+    trip-search-results.tsx         Interactive trip search UI
+  lib/
+    prisma.ts                       Shared Prisma Client and connection-pool settings
+    current-user.ts                 Auth.js session-to-database user lookup
+    stripe*.ts                      Stripe and booking/payment workflow helpers
+    brevo.ts                        Booking confirmation email
+    operator-workspace.ts           Seller/operator inventory scoping
+    admin-access.ts                 Admin access checks
+    currency.ts                     Currency formatting and minor-unit rules
+    bangladesh-*.ts                 Division data and map helpers
+    firebase.ts                     Optional Firebase client initialization
+prisma/
+  schema.prisma                     PostgreSQL models, enums, and relations
+  migrations/                       Checked-in database migrations
+  seed.ts                           Sample schedule seeder
+  data/demo-bus-trips.json          Fictional sample bus trips
+public/
+  assets and sound files            Static assets served directly
+  uploads/profile/                  Local development profile image storage
+package.json                        Dependencies and npm scripts
+next.config.ts                      Next.js and remote image configuration
+postcss.config.mjs                  PostCSS/Tailwind integration
+tsconfig.json                       TypeScript configuration
+eslint.config.mjs                   ESLint configuration
+```
 
-### Stripe Checkout
-Ticket purchases use Stripe-hosted Checkout. Set these server-side environment variables (never prefix secret keys with `NEXT_PUBLIC_`):
+## Web routes
 
-- `STRIPE_SECRET_KEY`: Stripe test key for development, live key only after launch readiness.
-- `STRIPE_WEBHOOK_SECRET`: signing secret for the webhook endpoint `/api/payments/webhook`.
-- `APP_BASE_URL`: public HTTPS origin in production (for example `https://tickets.example.com`); defaults to `http://localhost:3000` for local development.
-- `STRIPE_CURRENCY`: optional three-letter currency code, defaults to `bdt`. Trip fares must be entered in this currency; the configured Stripe account must support it for settlement/presentment.
+### Public pages
 
-For local testing, use Stripe test mode and forward events to `http://localhost:3000/api/payments/webhook` with the Stripe CLI; configure the generated `whsec_...` value as `STRIPE_WEBHOOK_SECRET`. Enable `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, and `checkout.session.expired` events. Use Stripe test card details only.
+| Path | Page |
+| --- | --- |
+| `/` | Home page, featured trips, and primary calls to action. |
+| `/search` | Public trip search. Supports route/date query parameters. |
+| `/about` | About TicketFlow. |
+| `/services` | Product and service overview. |
+| `/contact` | Contact and help links. |
+| `/login` | Sign-in and account creation. |
 
-Stripe account availability is country-specific; Bangladesh is not currently listed as a supported country for opening a Stripe account. You need an eligible Stripe account and must confirm your account supports the selected currency before using Checkout. No Stripe keys are included in this repository. A booking is confirmed only after Stripe verifies the payment; card details are handled by Stripe and are not stored here.
+### Dashboard pages
 
-## Important production work before accepting real payments
+The dashboard layout checks the signed-in user and shows a role-specific navigation shell. Individual pages and API handlers also verify access; hiding a link in the UI is not the authorization boundary.
 
-This is a runnable foundation, not a fully audited commercial ticketing system. Before going live:
+| Path | Workspace |
+| --- | --- |
+| `/dashboard` | Role-aware overview; admins are sent to `/dashboard/admin`. |
+| `/dashboard/tickets` | Search tickets from the dashboard. Sellers can browse but cannot purchase; operators are directed to their workspace. |
+| `/dashboard/bookings` | Passenger bookings. |
+| `/dashboard/payments` | Passenger payment history and Checkout results. |
+| `/dashboard/profile` | Passenger, seller, or operator profile. |
+| `/dashboard/seller/tickets` | Seller inventory management. |
+| `/dashboard/operator/tickets` | Operator ticket browsing. |
+| `/dashboard/operator/trips` | Operator routes and schedules. |
+| `/dashboard/operator/bookings` | Operator trip bookings. |
+| `/dashboard/operator/people` | Operator passenger/seller directory. |
+| `/dashboard/reports` | Seller/operator scoped sales reports. |
+| `/dashboard/admin` | Admin overview. |
+| `/dashboard/admin/analytics` | Platform analytics. |
+| `/dashboard/admin/users` | User directory and role controls. |
+| `/dashboard/admin/bookings` | Platform booking directory. |
+| `/dashboard/admin/operators` | Operator directory. |
+| `/dashboard/admin/tickets` | Platform ticket management. |
+| `/dashboard/admin/map` | Bangladesh route map. |
+| `/dashboard/admin/profile` | Admin profile. |
+| `/dashboard/payments/success` | Stripe return handler; verifies the Checkout session and redirects to payments. |
 
-- Complete payment operations such as refunds, reconciliation, monitoring and dispute handling. Do not mark paid until Stripe confirms payment.
-- Replace seeded demo inventory with verified operator-managed trips and real seat maps.
-- Checkout atomically holds requested seats with expiry and serializes reservations per trip. At larger scale, evaluate a dedicated seat-inventory/unique-seat model and robust transaction retry handling.
-- Add password reset, phone verification, passenger booking history, PDF/QR ticket, cancellation/refund rules and boarding pass.
-- Add role/tenant-scoped authorization to every API and dashboard action. Never allow a client to set its own role.
-- Add rate limiting, audit logs, CSRF/origin protections, monitoring, backups and privacy/retention policy.
-- Add background jobs for Brevo retries and booking expiry.
-- Configure deployment environment variables and database migrations in CI/CD.
+## API routes
 
-## Technology notes
+All handlers are under `src/app/api`. Server-side handlers validate input and perform role checks where required.
 
-- Next.js App Router provides routing and metadata. `react-helmet-async` is intentionally omitted because it is designed for client-side React routing and conflicts with the Next.js metadata approach.
-- `@tanstack/react-query` is installed and wired globally; server components are used for initial dashboard data.
-- `shadcn/ui` is a component-generation workflow, not a runtime package. The starter uses Tailwind + DaisyUI classes. Run the shadcn CLI and add selected components if you want shadcn primitives.
-- Material UI is installed for optional specialist widgets. Avoid mixing MUI and DaisyUI styling on the same component.
-- Firebase SDK is initialized; Auth.js Google OAuth is the active login route in this starter.
-- The Find Tickets page reads scheduled trips, routes and operators from PostgreSQL through `/api/trips`. It supports date, operator, bus type, availability and fare filters; publish trip records in the database to make them searchable.
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/auth/[...nextauth]` | Auth.js provider, session, and callback endpoints. |
+| `POST /api/auth/[...nextauth]` | Auth.js sign-in and sign-out callbacks. |
+| `POST /api/auth/register` | Validates and creates a passenger account with a bcrypt-hashed password. |
+| `GET /api/trips` | Public, cached scheduled-trip search. Accepts `from`, `to`, and `date=YYYY-MM-DD`. |
+| `POST /api/bookings` | Disabled; returns HTTP `410`. Use Stripe Checkout to reserve and pay. |
+| `POST /api/payments/checkout` | Authenticates a passenger, validates details/seats, reserves inventory, and creates Stripe Checkout. |
+| `POST /api/payments/webhook` | Verifies Stripe's signature and applies completed, expired, or failed Checkout events. |
+| `PATCH /api/profile` | Updates the signed-in user's profile fields. |
+| `POST /api/profile/image` | Validates and stores a profile image. |
+| `GET /api/dashboard/notifications` | Returns recent booking updates scoped to the signed-in role/workspace. |
+| `GET /api/dashboard/trips` | Lists seller/operator workspace inventory. |
+| `POST /api/dashboard/trips` | Creates a seller/operator trip after validating the workspace and trip details. |
+| `PATCH /api/dashboard/admin/trips/[tripId]` | Admin ticket update. |
+| `DELETE /api/dashboard/admin/trips/[tripId]` | Admin ticket deletion when allowed by booking history. |
+| `PATCH /api/dashboard/admin/users/[userId]/role` | Admin role management with protected-role checks. |
 
-## Useful commands
+## Roles and access
+
+The Prisma `Role` enum defines four roles:
+
+- **PASSENGER** — searches, books, views personal bookings and payments, and manages a profile.
+- **SELLER** — manages seller-scoped ticket inventory and reads their sales reports. Sellers can browse trips but cannot buy tickets.
+- **OPERATOR** — manages workspace routes/schedules, reviews trip bookings, and reads scoped reports. Operators cannot buy tickets.
+- **ADMIN** — accesses platform-level user, booking, operator, ticket, map, and analytics pages.
+
+Public registration does not accept a role from the client; new users default to `PASSENGER`. Seller and operator records are scoped to a deterministic workspace slug. Admin actions check the user's role in the database.
+
+## Booking and payment flow
+
+`POST /api/payments/checkout` is the only supported booking entry point:
+
+1. Checks the current user and rejects seller/operator accounts.
+2. Validates the request with Zod, including 1–6 seat numbers and passenger details.
+3. Locks the ticket row in a database transaction and checks the trip, seat range, and existing active reservations.
+4. Creates a pending booking and payment, then starts Stripe Checkout.
+5. Holds seats for up to 35 minutes. Failed Checkout creation releases the pending reservation.
+6. A verified Stripe webhook confirms paid bookings or releases failed/expired reservations.
+7. The success-return handler also verifies the Stripe session before showing success. The webhook remains the source of truth for asynchronous payment state.
+
+The `BookingStatus` and `PaymentStatus` enums track booking and payment state separately. The application stores booking and payment records; Stripe handles card entry and card data is not stored by this app.
+
+## Database model
+
+The PostgreSQL schema is in `prisma/schema.prisma`.
+
+- `User` stores account/profile details and a `Role`.
+- `Account`, `Session`, and `VerificationToken` are Auth.js adapter models. The configured session strategy is JWT.
+- `Operator` owns `Ticket` records and optionally links to a user owner.
+- `Route` stores an origin and destination.
+- `Ticket` represents a scheduled bus inventory item (operator, route, bus, times, fare, seat count, status). It maps to the PostgreSQL table `tickets`.
+- `Booking` belongs to a user and ticket, stores seat numbers and passenger details, and has a booking status.
+- `Payment` is one-to-one with a booking and stores provider, currency, amount, Checkout IDs, and payment status.
+
+Migrations in `prisma/migrations` add the initial bus-ticket tables, profile address, Stripe payments, seller/operator ownership, and the `Trip`-to-`Ticket` rename.
+
+## Configuration
+
+Create a `.env` file in the repository root. Do not commit credentials. The repository currently does not include a populated `.env.example`.
+
+### Database
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | PostgreSQL connection string used by the app. A Neon pooled connection string is supported. |
+| `DIRECT_URL` | Yes for Prisma migrations | Direct/unpooled database connection used by the Prisma datasource. |
+| `PRISMA_CONNECTION_LIMIT` | No | Overrides the connection string pool limit; defaults to `15`. |
+| `PRISMA_POOL_TIMEOUT` | No | Overrides the pool wait timeout; defaults to `30` seconds. |
+
+The Prisma client adds `connect_timeout=15` when the configured URL does not already provide a suitable value.
+
+### Authentication
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `AUTH_SECRET` | Yes for deployment | Secret used by Auth.js to sign/encrypt session tokens. Generate a unique value for each environment. |
+| `AUTH_URL` | Recommended in deployment | Canonical app URL for Auth.js; for local development this is usually `http://localhost:3000`. |
+| `AUTH_GOOGLE_ID` | Optional | Google OAuth client ID. |
+| `AUTH_GOOGLE_SECRET` | Optional | Google OAuth client secret. |
+
+For Google sign-in, register `<APP_ORIGIN>/api/auth/callback/google` as an authorized redirect URI in Google Cloud Console. Credentials sign-in works through the app's Auth.js provider.
+
+### Payments
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `STRIPE_SECRET_KEY` | For Checkout | Server-side Stripe secret key. Use a test key locally. |
+| `STRIPE_WEBHOOK_SECRET` | For webhooks | Signing secret for `/api/payments/webhook`. |
+| `STRIPE_CURRENCY` | No | Three-letter currency; defaults to `bdt`. The Stripe account must support the currency. |
+| `APP_BASE_URL` | No | Public application origin used to construct Stripe return URLs; defaults to `http://localhost:3000`. Production URLs must use HTTPS. |
+
+For local webhook testing, use Stripe CLI to forward events to `http://localhost:3000/api/payments/webhook` and set the generated webhook signing secret. The handler processes successful, asynchronous-success, failed, and expired Checkout sessions.
+
+### Optional service settings
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `IMGBB_API_KEY` | For profile-image uploads | Profile uploads use local storage outside production and ImgBB in production. The upload route currently checks this key before either storage path. |
+| `BREVO_API_KEY` | No | Enables booking confirmation email delivery through Brevo. |
+| `BREVO_SENDER_EMAIL` | No | Verified sender address for Brevo. Without both Brevo settings, email is skipped. |
+| `NEXT_PUBLIC_FIREBASE_API_KEY` | No | Firebase client initialization only; Firebase is not the active sign-in flow. |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | No | Optional Firebase client setting. |
+| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | No | Optional Firebase client setting. |
+| `NEXT_PUBLIC_FIREBASE_APP_ID` | No | Optional Firebase client setting. |
+
+`BREVO_SENDER_NAME` and `NEXT_PUBLIC_APP_URL` may exist in local environment files, but the current source does not read them. The email sender name is currently set to `TicketFlow`, and payment return URLs use `APP_BASE_URL`.
+
+## Run locally
+
+### Requirements
+
+- Node.js 20.9 or later.
+- npm.
+- PostgreSQL (local or hosted, such as Neon).
+- Stripe and Google/Brevo/ImgBB accounts only for the corresponding integrations.
+
+### Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+2. Create the root `.env` file and configure `DATABASE_URL`, `DIRECT_URL`, and `AUTH_SECRET`. Add optional provider/payment settings when using those features.
+3. Generate Prisma Client:
+
+   ```bash
+   npm run db:generate
+   ```
+
+4. Apply migrations:
+
+   ```bash
+   npm run db:migrate
+   ```
+
+5. Optionally insert fictional demo schedules:
+
+   ```bash
+   npm run db:seed
+   ```
+
+6. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+7. Open `http://localhost:3000`.
+
+Demo schedules are fictional and are not real services. Do not use the seed data as production inventory.
+
+On Windows, stop the development server before regenerating Prisma Client if the Prisma query-engine DLL is locked. After changing `prisma/schema.prisma`, regenerate the client and restart the server.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Starts the Next.js development server. |
+| `npm run build` | Runs `prisma generate`, then creates a production Next.js build. |
+| `npm run start` | Serves the production build. |
+| `npm run lint` | Runs ESLint over the project. |
+| `npm run typecheck` | Runs TypeScript with no output. |
+| `npm run db:generate` | Generates Prisma Client from the schema. |
+| `npm run db:migrate` | Runs `prisma migrate dev` for local development. |
+| `npm run db:push` | Pushes schema changes directly without creating migration files; use for prototyping, not a production migration workflow. |
+| `npm run db:seed` | Runs the TypeScript seed configured in `package.json`. |
+
+For a deployed database, apply checked-in migrations with:
 
 ```bash
-npm run dev
-npm run typecheck
-npm run db:generate
-npm run db:migrate
-npm run db:seed
-npm run build
+npx prisma migrate deploy
 ```
+
+There is no test script configured in `package.json` at this time.
+
+## Integrations and operational notes
+
+- **Stripe:** Checkout and webhooks require server-side secrets. Keep all Stripe secret values out of `NEXT_PUBLIC_*` variables. Stripe account availability and supported settlement currencies depend on the account's country.
+- **Brevo:** Confirmation emails are sent after a booking is confirmed. Email delivery is optional; the booking itself is not dependent on Brevo.
+- **Profile images:** The API accepts JPEG, PNG, and WebP files up to 5 MB and checks the file signature. Local development writes to the git-ignored `public/uploads/profile/` folder; production uploads use ImgBB.
+- **Firebase:** `src/lib/firebase.ts` initializes a Firebase client, but Auth.js currently handles login and session management. Firebase is not a required part of the login flow.
+- **Sounds and themes:** Interaction sounds are controlled by the sound settings/provider. Theme selection is stored in the browser and applied through the root `data-theme` attribute.
+- **Route map:** Admin map tiles use OpenStreetMap. Displayed connections are approximate city/division routes, not turn-by-turn road directions.
+- **Caching:** `/api/trips` uses Next.js cache tags and a 60-second cache. Inventory writes revalidate the trip cache.
+- **Production readiness:** Before handling real customers, configure backups, monitoring, rate limits, privacy/retention policies, operational refund/reconciliation workflows, and reliable background delivery/retry for emails and expiring bookings. Replace demo inventory with verified operator-managed schedules.

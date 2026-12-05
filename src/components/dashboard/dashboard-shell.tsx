@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BusFront,
   CalendarCheck,
@@ -113,6 +113,20 @@ export function DashboardShell({
   const navigation = isAdmin ? adminNavigation : isSeller ? sellerNavigation : isOperator ? operatorNavigation : passengerNavigation;
   const profileHref = isAdmin ? "/dashboard/admin/profile" : "/dashboard/profile";
 
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileNavOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileNavOpen]);
+
   function closeMobileNavigation() {
     setMobileNavOpen(false);
   }
@@ -124,18 +138,19 @@ export function DashboardShell({
 
   return (
     <div className="min-h-dvh bg-base-200">
-      {mobileNavOpen && (
-        <button
-          type="button"
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          aria-label="Close dashboard navigation"
-          onClick={closeMobileNavigation}
-        />
-      )}
+      <button
+        type="button"
+        className={`fixed inset-0 z-40 bg-black/50 transition-opacity duration-300 ease-out lg:hidden ${mobileNavOpen ? "opacity-100" : "pointer-events-none opacity-0"}`}
+        aria-label="Close dashboard navigation"
+        aria-hidden={!mobileNavOpen}
+        tabIndex={mobileNavOpen ? 0 : -1}
+        onClick={closeMobileNavigation}
+      />
 
       <aside
+        id="dashboard-mobile-navigation"
         aria-label="Dashboard navigation"
-        className={`fixed inset-y-0 left-0 z-50 flex w-[min(85vw,18rem)] flex-col border-r border-base-300 bg-base-100 transition-[width,transform] duration-200 lg:translate-x-0 ${sidebarCollapsed ? "lg:w-20" : "lg:w-72"} ${mobileNavOpen ? "translate-x-0" : "-translate-x-full"}`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[min(85vw,18rem)] flex-col border-r border-base-300 bg-base-100 transition-[width,translate] duration-300 ease-out lg:translate-x-0 ${sidebarCollapsed ? "lg:w-20" : "lg:w-72"} ${mobileNavOpen ? "translate-x-0" : "-translate-x-full"}`}
       >
         <div className={`flex h-16 shrink-0 items-center border-b border-base-300 ${sidebarCollapsed ? "justify-center px-2" : "justify-between px-5"}`}>
           <Link href="/" aria-label="TicketFlow home" className="flex items-center gap-2 text-xl font-black tracking-tight" onClick={closeMobileNavigation}>
@@ -214,7 +229,14 @@ export function DashboardShell({
       <div className={`flex min-h-dvh min-w-0 flex-col transition-[margin] duration-200 ${sidebarCollapsed ? "lg:ml-20" : "lg:ml-72"}`}>
         <header className="sticky top-0 z-30 flex min-h-16 shrink-0 items-center justify-between gap-3 border-b border-base-300 bg-base-100/95 px-2 shadow-sm backdrop-blur-xl sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <button type="button" className="btn btn-ghost btn-circle lg:hidden" aria-label="Open dashboard navigation" onClick={() => setMobileNavOpen(true)}>
+            <button
+              type="button"
+              className="btn btn-ghost btn-circle lg:hidden"
+              aria-label="Open dashboard navigation"
+              aria-controls="dashboard-mobile-navigation"
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen(true)}
+            >
               <Menu size={21} />
             </button>
             <div className="min-w-0">

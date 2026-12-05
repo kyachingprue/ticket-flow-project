@@ -79,6 +79,7 @@ export function NotificationMenu({
   const [open, setOpen] = useState(false);
   const [popoverStyle, setPopoverStyle] = useState<CSSProperties | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const storageKey = `routepro:dashboard:seen-notifications:${userId}`;
   const notificationsId = `notifications-${useId()}`;
   const savedSeenIds = useSyncExternalStore(
@@ -144,6 +145,33 @@ export function NotificationMenu({
     };
   }, [open, positionPopover]);
 
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !buttonRef.current?.contains(target) &&
+        !popoverRef.current?.contains(target)
+      ) {
+        setOpen(false);
+        setPopoverStyle(null);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setPopoverStyle(null);
+      }
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
   function markNotificationsRead() {
     const currentIds = notifications.map(notificationId);
     try {
@@ -182,6 +210,7 @@ export function NotificationMenu({
       </button>
       {open && popoverStyle && createPortal(
         <div
+          ref={popoverRef}
           id={notificationsId}
           role="dialog"
           aria-label="Notifications"
@@ -195,7 +224,10 @@ export function NotificationMenu({
                 {unreadCount > 0 ? `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}` : "You’re all caught up"}
               </p>
             </div>
-            <button type="button" className="btn btn-ghost btn-xs shrink-0" onClick={() => setOpen(false)}>Close</button>
+            <button type="button" className="btn btn-ghost btn-xs shrink-0" onClick={() => {
+              setOpen(false);
+              setPopoverStyle(null);
+            }}>Close</button>
           </div>
           {notificationsQuery.isError && (
             <p role="alert" className="border-b border-warning/30 bg-warning/10 px-4 py-2 text-xs leading-5 text-base-content/70">
