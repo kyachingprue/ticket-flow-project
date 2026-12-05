@@ -2,19 +2,24 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  Armchair,
   ArrowRight,
   BusFront,
   CalendarDays,
+  CheckCircle2,
   CreditCard,
   LayoutDashboard,
+  MapPin,
   MapPinned,
   Search,
   ShieldCheck,
+  Sparkles,
   TicketCheck
 } from "lucide-react";
 import serviceBusImage from "@/assets/bus-7.jpg";
 import { Navbar } from "@/components/navbar";
 import { ScrollMotion } from "@/components/scroll-motion";
+import { TicketSearchLink } from "@/components/ticket-search-link";
 
 export const metadata: Metadata = {
   title: "Services | TicketFlow",
@@ -76,9 +81,9 @@ export default function ServicesPage() {
               <p className="mt-6 max-w-xl text-base leading-7 text-base-content/65 sm:text-lg sm:leading-8">
                 From exploring routes to keeping booking details organized, TicketFlow makes the travel flow easier to follow.
               </p>
-              <Link href="/search" className="group mt-8 inline-flex min-h-12 items-center gap-3 rounded-xl bg-primary px-5 font-bold text-primary-content shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-xl">
+              <TicketSearchLink className="group mt-8 inline-flex min-h-12 items-center gap-3 rounded-xl bg-primary px-5 font-bold text-primary-content shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:shadow-xl">
                 Explore available trips <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
-              </Link>
+              </TicketSearchLink>
               <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium text-base-content/60">
                 <span className="flex items-center gap-2"><ShieldCheck size={16} className="text-success" /> Secure checkout</span>
                 <span className="flex items-center gap-2"><TicketCheck size={16} className="text-primary" /> Digital booking details</span>
@@ -122,9 +127,15 @@ export default function ServicesPage() {
                   <p className="mt-6 text-xs font-bold uppercase tracking-[.18em] text-primary">{eyebrow}</p>
                   <h3 className="mt-2 text-xl font-bold">{title}</h3>
                   <p className="mt-3 flex-1 leading-7 text-base-content/60">{description}</p>
-                  <Link href={href} className="mt-6 inline-flex min-h-11 w-fit items-center gap-2 rounded-xl px-3 font-bold text-primary transition-colors hover:bg-primary/10">
-                    {action} <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
-                  </Link>
+                  {href === "/search" ? (
+                    <TicketSearchLink className="mt-6 inline-flex min-h-11 w-fit items-center gap-2 rounded-xl px-3 font-bold text-primary transition-colors hover:bg-primary/10">
+                      {action} <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                    </TicketSearchLink>
+                  ) : (
+                    <Link href={href} className="mt-6 inline-flex min-h-11 w-fit items-center gap-2 rounded-xl px-3 font-bold text-primary transition-colors hover:bg-primary/10">
+                      {action} <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
+                    </Link>
+                  )}
                 </article>
               ))}
             </div>
@@ -152,16 +163,213 @@ export default function ServicesPage() {
           </div>
         </section>
 
-        <section className="px-5 py-16 sm:px-7 md:py-20 lg:px-10">
-          <div data-motion-reveal className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-6 rounded-4xl bg-linear-to-br from-primary via-primary to-secondary px-6 py-10 text-primary-content shadow-2xl shadow-primary/20 sm:px-10 md:flex-row md:items-center md:px-12 md:py-12">
-            <div>
-              <p className="font-bold uppercase tracking-[.2em] opacity-80">Ready to get moving?</p>
-              <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Find your next journey.</h2>
-              <p className="mt-3 max-w-xl leading-7 opacity-80">Search a route and explore the schedules available for your travel date.</p>
+
+        <section className="relative overflow-hidden px-5 py-16 sm:px-7 md:py-24 lg:px-10">
+
+          {/* Background gradient */}
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-br from-blue-50 via-white to-cyan-50 dark:from-[#050b16] dark:via-[#091629] dark:to-[#062536]" />
+
+          <div className="pointer-events-none absolute -left-32 top-0 h-80 w-80 rounded-full bg-blue-400/15 blur-[110px] dark:bg-blue-700/15" />
+          <div className="pointer-events-none absolute -right-32 bottom-0 h-80 w-80 rounded-full bg-cyan-400/15 blur-[110px] dark:bg-cyan-700/15" />
+
+          <div
+            data-motion-reveal
+            className="relative mx-auto max-w-7xl overflow-hidden rounded-4xl border border-blue-200/70 bg-linear-to-br from-white via-blue-50 to-cyan-100 p-7 shadow-xl shadow-blue-900/5 dark:border-slate-700/70 dark:from-[#0c192d] dark:via-[#10243b] dark:to-[#082c3a] dark:shadow-2xl dark:shadow-black/30 sm:p-10 lg:p-14"
+          >
+
+            {/* Decorative circles */}
+            <div className="pointer-events-none absolute -right-20 -top-24 h-80 w-80 rounded-full border border-blue-400/20 dark:border-blue-400/10" />
+            <div className="pointer-events-none absolute -right-10 -top-14 h-60 w-60 rounded-full border border-cyan-400/20 dark:border-cyan-400/10" />
+            <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-cyan-400/10 blur-3xl" />
+
+            <div className="relative grid items-center gap-12 lg:grid-cols-[1.2fr_0.8fr]">
+
+              {/* Left content */}
+              <div className="max-w-2xl">
+
+                {/* Badge */}
+                <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-100/70 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-blue-700 dark:border-cyan-400/20 dark:bg-cyan-400/10 dark:text-cyan-300">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute h-full w-full animate-ping rounded-full bg-emerald-500 opacity-60" />
+                    <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                  Ready for your next adventure?
+                </div>
+
+                {/* Heading */}
+                <h2 className="mt-6 text-3xl font-black leading-tight tracking-tight text-slate-900 dark:text-white sm:text-4xl lg:text-5xl">
+                  Your next journey
+                  <span className="mt-2 block bg-linear-to-r from-blue-600 via-blue-500 to-cyan-500 bg-clip-text text-transparent dark:from-blue-400 dark:via-sky-400 dark:to-cyan-300">
+                    starts right here.
+                  </span>
+                </h2>
+
+                <p className="mt-5 max-w-xl text-sm leading-7 text-slate-600 dark:text-slate-300/70 sm:text-base sm:leading-8">
+                  Discover your destination, compare available bus schedules,
+                  choose your preferred seats, and manage your tickets
+                  with a simple and convenient booking experience.
+                </p>
+
+                {/* Feature highlights */}
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-blue-200/70 bg-white/70 px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                    <MapPin size={16} className="text-blue-600 dark:text-blue-400" />
+                    Explore routes
+                  </div>
+
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-cyan-200/70 bg-white/70 px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                    <Armchair size={16} className="text-cyan-600 dark:text-cyan-400" />
+                    Choose seats
+                  </div>
+
+                  <div className="inline-flex items-center gap-2 rounded-xl border border-blue-200/70 bg-white/70 px-3.5 py-2.5 text-xs font-semibold text-slate-700 shadow-sm dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                    <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400" />
+                    Secure booking
+                  </div>
+                </div>
+
+                {/* CTA */}
+                <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
+
+                  <TicketSearchLink className="group relative inline-flex min-h-14 w-full items-center justify-center gap-3 overflow-hidden rounded-xl bg-linear-to-r from-blue-600 via-blue-500 to-cyan-500 px-7 font-bold text-white shadow-lg shadow-blue-500/25 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-cyan-500/25 active:translate-y-0 sm:w-auto">
+                    <span className="absolute inset-0 -translate-x-full bg-linear-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                    <TicketCheck size={19} className="relative" />
+                    <span className="relative">Search buses</span>
+                    <ArrowRight size={18} className="relative transition-transform duration-300 group-hover:translate-x-1.5" />
+                  </TicketSearchLink>
+
+                  <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <ShieldCheck size={17} className="text-emerald-500" />
+                    Simple and convenient ticket management
+                  </div>
+                </div>
+              </div>
+
+              {/* Right: Travel preview card */}
+              <div className="relative mx-auto w-full max-w-md">
+
+                <div className="relative overflow-hidden rounded-3xl border border-blue-200/70 bg-white/80 p-5 shadow-xl shadow-blue-900/5 backdrop-blur-xl dark:border-white/10 dark:bg-slate-900/60 dark:shadow-black/20 sm:p-7">
+
+                  {/* Card header */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                        Your travel starts here
+                      </p>
+                      <h3 className="mt-1 text-lg font-black text-slate-900 dark:text-white">
+                        Journey Preview
+                      </h3>
+                    </div>
+
+                    <div className="grid h-11 w-11 place-items-center rounded-xl bg-linear-to-br from-blue-600 to-cyan-500 text-white shadow-lg shadow-blue-500/20">
+                      <BusFront size={22} />
+                    </div>
+                  </div>
+
+                  {/* Route visualization */}
+                  <div className="mt-7 rounded-2xl bg-linear-to-br from-blue-50 to-cyan-50 p-5 dark:from-slate-800 dark:to-slate-800/70">
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          Departure
+                        </p>
+                        <p className="mt-1 text-lg font-black text-slate-900 dark:text-white">
+                          Your City
+                        </p>
+                      </div>
+
+                      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-blue-200 bg-white text-blue-600 dark:border-slate-600 dark:bg-slate-700 dark:text-cyan-400">
+                        <ArrowRight size={18} />
+                      </div>
+
+                      <div className="text-right">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          Destination
+                        </p>
+                        <p className="mt-1 text-lg font-black text-slate-900 dark:text-white">
+                          Your Choice
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-5 flex items-center gap-2 border-t border-blue-200/70 pt-4 text-xs font-medium text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                      <CalendarDays size={15} className="text-blue-600 dark:text-blue-400" />
+                      Select your preferred travel date
+                    </div>
+                  </div>
+
+                  {/* Booking features */}
+                  <div className="mt-5 space-y-4">
+
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="grid h-10 w-10 place-items-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+                          <Armchair size={19} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                            Seat selection
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            Choose your preferred seat
+                          </p>
+                        </div>
+                      </div>
+                      <CheckCircle2 size={19} className="text-emerald-500" />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="grid h-10 w-10 place-items-center rounded-xl bg-cyan-100 text-cyan-600 dark:bg-cyan-500/10 dark:text-cyan-400">
+                          <TicketCheck size={19} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                            Digital tickets
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            Access your booking details
+                          </p>
+                        </div>
+                      </div>
+                      <CheckCircle2 size={19} className="text-emerald-500" />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
+                          <ShieldCheck size={19} />
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                            Booking security
+                          </p>
+                          <p className="text-xs text-slate-400">
+                            Convenient ticket management
+                          </p>
+                        </div>
+                      </div>
+                      <CheckCircle2 size={19} className="text-emerald-500" />
+                    </div>
+
+                  </div>
+
+                  {/* Bottom note */}
+                  <div className="mt-6 flex items-center gap-2 rounded-xl border border-emerald-200/70 bg-emerald-50/80 p-3 dark:border-emerald-500/15 dark:bg-emerald-500/5">
+                    <Sparkles size={17} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                      Your next trip is just a few clicks away.
+                    </p>
+                  </div>
+
+                </div>
+
+                {/* Floating decorative glow */}
+                <div className="pointer-events-none absolute -bottom-5 -right-5 -z-10 h-32 w-32 rounded-full bg-cyan-400/20 blur-3xl" />
+              </div>
+
             </div>
-            <Link href="/search" className="group inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-xl bg-base-100 px-5 font-bold text-primary shadow-lg transition hover:-translate-y-0.5 hover:bg-base-200 sm:w-auto">
-              Search buses <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
-            </Link>
           </div>
         </section>
       </main>

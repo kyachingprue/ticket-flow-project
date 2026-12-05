@@ -6,7 +6,6 @@ import type { Session } from "next-auth";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Bell,
   BusFront,
   LayoutDashboard,
   Menu,
@@ -16,6 +15,8 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "./theme-toggle";
 import { InteractionSoundToggle } from "./interaction-sounds";
+import { NotificationMenu } from "./notification-menu";
+import { getTicketsHref } from "@/lib/ticket-navigation";
 import Image from "next/image";
 
 const primaryLinks = [
@@ -78,30 +79,6 @@ function AccountMenu({ user }: { user: NonNullable<Session["user"]> }) {
   );
 }
 
-function NotificationButton() {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        className="btn btn-ghost btn-circle"
-        aria-label="Notifications"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Bell size={19} />
-      </button>
-      {open && (
-        <div className="absolute right-0 top-full z-70 mt-2 w-72 rounded-2xl border border-base-300 bg-base-100 p-4 shadow-xl">
-          <h2 className="font-bold">Notifications</h2>
-          <p className="mt-2 text-sm leading-6 text-base-content/60">You’re all caught up. New booking updates will appear here.</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function NavigationLinks({
   onNavigate,
   mobile = false,
@@ -140,12 +117,17 @@ function NavigationLinks({
 }
 
 export function Navbar() {
+  const pathname = usePathname();
   const { data: session, status } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const user = session?.user;
-  const ticketsHref = status === "authenticated" && user
-    ? "/dashboard/tickets"
-    : "/login?callbackUrl=%2Fdashboard%2Ftickets";
+  const notificationUser = user as (NonNullable<Session["user"]> & { id?: string; role?: string }) | undefined;
+  const notificationHref = notificationUser?.role === "ADMIN"
+    ? "/dashboard/admin/bookings"
+    : notificationUser?.role === "SELLER" || notificationUser?.role === "OPERATOR"
+      ? "/dashboard/reports"
+      : "/dashboard/bookings";
+  const ticketsHref = getTicketsHref(status === "authenticated" && Boolean(user));
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -165,6 +147,10 @@ export function Navbar() {
     setMenuOpen(false);
   }
 
+  if (pathname === "/login" || pathname?.startsWith("/dashboard")) {
+    return null;
+  }
+
   return (
     <header className="sticky top-0 z-40 border-b border-base-300 bg-base-100/90 backdrop-blur-xl">
       <div className="mx-auto grid min-h-16 max-w-7xl grid-cols-[1fr_auto] items-center gap-1 px-2 sm:gap-2 sm:px-4 md:grid-cols-[1fr_auto_1fr] md:gap-2 lg:px-5">
@@ -180,7 +166,7 @@ export function Navbar() {
           <InteractionSoundToggle />
           {status === "authenticated" && user ? (
             <>
-              <NotificationButton />
+              {notificationUser?.id && <NotificationMenu userId={notificationUser.id} viewHref={notificationHref} />}
               <AccountMenu user={user} />
             </>
           ) : status === "loading" ? (
@@ -264,7 +250,13 @@ export function Navbar() {
                   <span className="block truncate text-sm font-bold">{user.name ?? "Your account"}</span>
                   <span className="block truncate text-xs text-base-content/55">{user.email}</span>
                 </span>
-                <NotificationButton />
+                {menuOpen && notificationUser?.id && (
+                  <NotificationMenu
+                    userId={notificationUser.id}
+                    viewHref={notificationHref}
+                    onNavigate={closeMenu}
+                  />
+                )}
               </div>
             ) : (
               <Link href="/login" onClick={closeMenu} className="nav-signin-button w-full px-4 py-3.5 text-sm">

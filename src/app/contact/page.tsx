@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BusFront, CircleHelp, LayoutDashboard, Search } from "lucide-react";
 import { Navbar } from "@/components/navbar";
+import { TicketSearchLink } from "@/components/ticket-search-link";
 
 export const metadata: Metadata = {
   title: "Contact | TicketFlow",
@@ -60,9 +61,15 @@ export default function ContactPage() {
                 <span className="mb-5 w-fit rounded-2xl bg-primary/10 p-3 text-primary"><Icon size={24} /></span>
                 <h2 className="text-xl font-bold">{title}</h2>
                 <p className="mt-3 min-h-14 leading-7 text-base-content/60">{description}</p>
-                <Link href={href} className="btn btn-ghost mt-5 w-fit gap-2 px-0 text-primary">
-                  {label} <ArrowRight size={17} />
-                </Link>
+                {href === "/search" ? (
+                  <TicketSearchLink className="btn btn-ghost mt-5 w-fit gap-2 px-0 text-primary">
+                    {label} <ArrowRight size={17} />
+                  </TicketSearchLink>
+                ) : (
+                  <Link href={href} className="btn btn-ghost mt-5 w-fit gap-2 px-0 text-primary">
+                    {label} <ArrowRight size={17} />
+                  </Link>
+                )}
               </article>
             ))}
           </div>

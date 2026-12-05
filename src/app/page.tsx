@@ -25,6 +25,7 @@ import bus7 from "@/assets/bus-7.jpg";
 import { Navbar } from "@/components/navbar";
 import { GsapScroll } from "@/components/gsap-scroll";
 import { HeroSearch } from "@/components/hero-search";
+import { BusOperatorsMarquee } from "@/components/BusOperatorsMarquee";
 
 const benefits = [
   {
@@ -181,6 +182,9 @@ export default async function Home() {
             ))}
           </div>
         </section>
+
+        {/* --->> GSAP Animation <<--- */}
+        <BusOperatorsMarquee />
 
         {/* ============ POPULAR ROUTES ============ */}
         <section className="relative overflow-hidden bg-base-100 px-5 py-16 sm:px-7 md:py-24 lg:px-10">
